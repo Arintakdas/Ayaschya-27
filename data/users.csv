@@ -1,0 +1,1 @@
+id,email,name,phone,college,department,year,role,passwordHash,emailVerified,emailVerifyToken,totpSecret,totpEnabled,dpdpConsentAt,dpdpConsentText,deletedAt,createdAt,updatedAt

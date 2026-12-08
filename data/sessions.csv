@@ -1,0 +1,1 @@
+id,userId,role,tokenHash,csrfToken,mfaVerified,webauthnVerified,expiresAt,rotatedFrom,ipHash,userAgent,createdAt

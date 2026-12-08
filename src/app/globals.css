@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+.dark {
+  --color-bg: #040c09;
+  --color-card: rgba(10, 25, 19, 0.86);
+  --color-ink: #dff5e8;
+  --color-muted: #8fb3a2;
+  --color-glow: #39ff88;
+  --color-silver-green: #b8d4c4;
+  --color-emerald-accent: #39ff88;
+  --color-border: rgba(57, 255, 136, 0.2);
+  --grid-line: rgba(57, 255, 136, 0.055);
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  position: relative;
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+  min-height: 100vh;
+}
+
+/* GPU-composited fixed stormy sky layer (avoids background-attachment: fixed scroll lag) */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to bottom, rgba(4, 12, 9, 0.42), rgba(4, 12, 9, 0.7)),
+    url('/asset/storm-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  will-change: transform;
+}
+
+/* Emerald-and-black hazard stripes between sections */
+.hazard-stripe {
+  height: 14px;
+  width: 100%;
+  background: repeating-linear-gradient(
+    -45deg,
+    #040c09,
+    #040c09 14px,
+    #39ff88 14px,
+    #39ff88 28px
+  );
+  border-top: 1px solid rgba(57, 255, 136, 0.4);
+  border-bottom: 1px solid rgba(57, 255, 136, 0.4);
+}
+
+/* WCAG 2.2 AA accessible focus ring */
+:focus-visible {
+  outline: 2px solid var(--color-glow);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

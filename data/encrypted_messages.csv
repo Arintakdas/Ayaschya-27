@@ -1,0 +1,1 @@
+id,senderId,recipientRole,subjectCiphertext,bodyCiphertext,encapsulatedKey,iv,authTag,algorithm,attachmentMeta,createdAt

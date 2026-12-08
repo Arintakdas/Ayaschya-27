@@ -1,0 +1,9 @@
+id,name,roleTitle,wing,className,phone,whatsapp,email,sort,active
+org_0b23321e3d9d03130cfa,General Wing Coordinator (Edit in Admin),General Secretary / Wing In-Charge,GENERAL,,+91 90000 00001,+919000000001,general@ayaschya.gcetts.ac.in,1,true
+org_0f599fd6e97a377d3628,Finance Wing Coordinator (Edit in Admin),Finance & Treasury In-Charge,FINANCE,,+91 90000 00002,+919000000002,finance@ayaschya.gcetts.ac.in,2,true
+org_5be01e4735b513752d20,Games Wing Coordinator (Edit in Admin),Tech & Games In-Charge,GAMES,,+91 90000 00003,+919000000003,games@ayaschya.gcetts.ac.in,3,true
+org_11f2e24e6db744389287,Cultural Wing Coordinator (Edit in Admin),Cultural & Hospitality In-Charge,CULTURAL,,+91 90000 00004,+919000000004,cultural@ayaschya.gcetts.ac.in,4,true
+org_6926ebbee6f6e06a506e,CSE 3rd Year Representative,Class Representative,CLASS_REP,CSE 3rd Year,+91 90000 00011,+919000000011,cr-cse3@ayaschya.gcetts.ac.in,5,true
+org_a1eeeb8178cfc319982e,IT 3rd Year Representative,Class Representative,CLASS_REP,IT 3rd Year,+91 90000 00012,+919000000012,cr-it3@ayaschya.gcetts.ac.in,6,true
+org_16acf073a88ed74fd798,TT 3rd Year Representative,Class Representative,CLASS_REP,Textile Tech 3rd Year,+91 90000 00013,+919000000013,cr-tt3@ayaschya.gcetts.ac.in,7,true
+org_6183741a4ffb42038fa6,APM 3rd Year Representative,Class Representative,CLASS_REP,APM 3rd Year,+91 90000 00014,+919000000014,cr-apm3@ayaschya.gcetts.ac.in,8,true

@@ -4,15 +4,14 @@
 
 :root,
 .dark {
-  --color-bg: #040c09;
-  --color-card: rgba(10, 25, 19, 0.86);
-  --color-ink: #dff5e8;
-  --color-muted: #8fb3a2;
-  --color-glow: #39ff88;
-  --color-silver-green: #b8d4c4;
-  --color-emerald-accent: #39ff88;
-  --color-border: rgba(57, 255, 136, 0.2);
-  --grid-line: rgba(57, 255, 136, 0.055);
+  --color-bg: #050a08;
+  --color-card: rgba(5, 10, 8, 0.72);
+  --color-ink: #f2f7f4;
+  --color-muted: #98aba2;
+  --color-glow: #22f08c;
+  --color-silver-green: #c2d4ca;
+  --color-emerald-accent: #22f08c;
+  --color-border: rgba(34, 240, 140, 0.18);
 }
 
 html {
@@ -24,23 +23,22 @@ body {
   position: relative;
   background-color: var(--color-bg);
   color: var(--color-ink);
-  font-family: var(--font-space-grotesk), system-ui, sans-serif;
-  background-image:
-    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 32px 32px;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 18px;
+  line-height: 1.6;
   min-height: 100vh;
 }
 
-/* GPU-composited fixed stormy sky layer (avoids background-attachment: fixed scroll lag) */
+/* Fixed stormy green-tinted cloud texture with dark vignette */
 body::before {
   content: '';
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   pointer-events: none;
   background-image:
-    linear-gradient(to bottom, rgba(4, 12, 9, 0.42), rgba(4, 12, 9, 0.7)),
+    radial-gradient(ellipse at center, rgba(5, 10, 8, 0.25) 0%, rgba(5, 10, 8, 0.88) 100%),
+    linear-gradient(to bottom, rgba(5, 10, 8, 0.45), rgba(5, 10, 8, 0.78)),
     url('/asset/storm-bg.jpg');
   background-size: cover;
   background-position: center;
@@ -48,19 +46,41 @@ body::before {
   will-change: transform;
 }
 
-/* Emerald-and-black hazard stripes between sections */
+/* Subtle 3% scanline overlay */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.03) 0px,
+    rgba(255, 255, 255, 0.03) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+/* Emerald-and-black hazard divider */
 .hazard-stripe {
-  height: 14px;
+  height: 10px;
   width: 100%;
   background: repeating-linear-gradient(
     -45deg,
-    #040c09,
-    #040c09 14px,
-    #39ff88 14px,
-    #39ff88 28px
+    #050a08,
+    #050a08 12px,
+    rgba(34, 240, 140, 0.45) 12px,
+    rgba(34, 240, 140, 0.45) 24px
   );
-  border-top: 1px solid rgba(57, 255, 136, 0.4);
-  border-bottom: 1px solid rgba(57, 255, 136, 0.4);
+  border-top: 1px solid rgba(34, 240, 140, 0.22);
+  border-bottom: 1px solid rgba(34, 240, 140, 0.22);
+}
+
+/* Soft gradient fade mask for Doctor Doom sentinel */
+.doom-mask-fade {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 68%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 68%, rgba(0, 0, 0, 0) 100%);
 }
 
 /* WCAG 2.2 AA accessible focus ring */

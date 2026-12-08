@@ -20,28 +20,14 @@ const config: Config = {
         border: 'var(--color-border)',
       },
       fontFamily: {
-        sans: ['var(--font-space-grotesk)', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-inter)', 'system-ui', 'sans-serif'],
         mono: ['var(--font-jetbrains-mono)', 'ui-monospace', 'monospace'],
       },
-      animation: {
-        'flicker-27': 'flicker27 4.2s infinite',
-        'pulse-glow': 'pulseGlow 3s ease-in-out infinite',
+      borderRadius: {
+        terminal: '14px',
       },
-      keyframes: {
-        flicker27: {
-          '0%, 19%, 21%, 23%, 25%, 54%, 56%, 100%': {
-            opacity: '1',
-            textShadow: '0 0 14px rgba(57,255,136,0.7), 0 0 32px rgba(57,255,136,0.35)',
-          },
-          '20%, 24%, 55%': {
-            opacity: '0.45',
-            textShadow: 'none',
-          },
-        },
-        pulseGlow: {
-          '0%, 100%': { boxShadow: '0 0 12px rgba(57,255,136,0.22)' },
-          '50%': { boxShadow: '0 0 26px rgba(57,255,136,0.45)' },
-        },
+      transitionTimingFunction: {
+        bunker: 'cubic-bezier(0.22, 1, 0.36, 1)',
       },
     },
   },

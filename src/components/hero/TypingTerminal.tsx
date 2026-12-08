@@ -2,47 +2,61 @@
 
 import React, { useEffect, useState } from 'react';
 
-const LINES = [
-  '> INIT // GCETTS_BUNKER_OS v27.0',
-  '> SECTOR: 12 WILLIAM CAREY ROAD, SERAMPORE',
-  '> PROTOCOL: TEXAVISION 2K27 // AVENGERS: DOOMSDAY',
-  '> STATUS: 19 ARENAS ARMED // AWAITING CONTENDERS_',
+const TERMINAL_LINES = [
+  '$ boot --host gcetts-serampore --fest ayaschya-27',
+  '> ORG: GCETTS Students\' Activity & Welfare Committee 2K26-27',
+  '> CAMPUS: 12 William Carey Road, Hooghly 712201',
+  '> EVENTS: 19 competitions across Technical, Gaming & Creative',
+  '> VENUE/DATE: TBA — STANDBY FOR DISPATCH',
 ];
 
 export function TypingTerminal() {
-  const [displayedCount, setDisplayedCount] = useState(0);
-  const fullText = LINES.join('\n');
+  const fullText = TERMINAL_LINES.join('\n');
+  const [count, setCount] = useState(0);
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
-      setDisplayedCount(fullText.length);
+      setCount(fullText.length);
       return;
     }
 
-    const timer = setInterval(() => {
-      setDisplayedCount((prev) => {
+    const interval = setInterval(() => {
+      setCount((prev) => {
         if (prev >= fullText.length) {
-          clearInterval(timer);
+          clearInterval(interval);
           return prev;
         }
-        return prev + 1;
+        return prev + 2;
       });
-    }, 22);
+    }, 18);
 
-    return () => clearInterval(timer);
+    return () => clearInterval(interval);
   }, [fullText]);
 
   return (
-    <div className="rounded-lg border border-border bg-card/90 p-4 font-mono text-xs leading-relaxed text-silver-green shadow-[0_0_24px_rgba(57,255,136,0.08)] sm:text-sm">
-      <div className="mb-2 flex items-center gap-2 border-b border-border pb-2 text-[11px] uppercase tracking-widest text-muted">
-        <span className="inline-block h-2 w-2 rounded-full bg-glow" />
-        <span>BUNKER-TERMINAL // AYASCHYA-27</span>
+    <div className="overflow-hidden rounded-[14px] border border-[rgba(34,240,140,0.18)] bg-[#050A08]/75 backdrop-blur-md">
+      {/* Window Header with 3 dots */}
+      <div className="flex items-center justify-between border-b border-[rgba(34,240,140,0.14)] px-4 py-2.5">
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f56]/80" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#ffbd2e]/80" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#27c93f]/80" />
+        </div>
+        <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#98ABA2]">
+          BUNKER-TERMINAL // v27.0
+        </span>
       </div>
-      <pre className="whitespace-pre-wrap break-words text-ink">
-        {fullText.slice(0, displayedCount)}
-        <span className="inline-block h-3.5 w-2 animate-pulse bg-glow align-middle" aria-hidden="true" />
-      </pre>
+
+      <div className="p-4 font-mono text-xs leading-relaxed text-[#C2D4CA] sm:text-[13px]">
+        <pre className="whitespace-pre-wrap break-words">
+          {fullText.slice(0, count)}
+          <span
+            className="ml-0.5 inline-block h-3.5 w-2 animate-pulse bg-[#22F08C] align-middle"
+            aria-hidden="true"
+          />
+        </pre>
+      </div>
     </div>
   );
 }

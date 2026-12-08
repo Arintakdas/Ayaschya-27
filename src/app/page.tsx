@@ -1,74 +1,144 @@
 import Link from 'next/link';
-import { ArrowRight, ShieldCheck, Terminal } from 'lucide-react';
+import { ArrowRight, Calendar, MapPin, ShieldCheck } from 'lucide-react';
 import { DoomsdayClock } from '@/components/hero/DoomsdayClock';
 import { TypingTerminal } from '@/components/hero/TypingTerminal';
-import { HazardDivider } from '@/components/ui/HazardDivider';
-import { GameIcon } from '@/components/artwork/GameIcon';
+import { EventsFilterGrid, type HomepageEventItem } from '@/components/home/EventsFilterGrid';
+import { FaqAccordion } from '@/components/home/FaqAccordion';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Reveal } from '@/components/ui/Reveal';
+import { Section } from '@/components/ui/Section';
+import { CATEGORY_BY_SLUG, EVENTS_CATALOG } from '@/data/events';
 import { getActiveGames, getSiteSettings } from '@/lib/site-data';
 import { getGameImagePath } from '@/lib/game-media';
 
 export const dynamic = 'force-dynamic';
 
+const SCHEDULE_PHASES = [
+  {
+    phase: 'DAY 01 // OPENING & PRELIMS',
+    date: 'TBA',
+    items: [
+      'On-campus QR check-in & contingent verification at Main Gate Desk',
+      'Inaugural address by GCETTS Students\' Activity & Welfare Committee 2K26-27',
+      'Decode, Aptitude, Tech Quiz Prelims, Chess & Carrom opening rounds',
+    ],
+  },
+  {
+    phase: 'DAY 02 // ARENA & BRACKETS',
+    date: 'TBA',
+    items: [
+      'Free Fire, E-Football, FC Mobile & Table Tennis knockout stages',
+      'Campus-wide Treasure Hunt & Parliamentary Debate',
+      'Rubik\'s Cube WCA solves, Arm Wrestling, UNO & Card Games',
+    ],
+  },
+  {
+    phase: 'FINALE // PRIZE DISTRIBUTION',
+    date: 'TBA',
+    items: [
+      'Tech Quiz & Coding Finals on the main stage',
+      'Closing ceremony, championship trophies & Texavision 2k27 felicitation',
+    ],
+  },
+];
+
+const GALLERY_MASONRY = [
+  { src: '/asset/DECODE.webp', title: 'Decode Arena', tall: true },
+  { src: '/asset/CARROM.webp', title: 'Carrom Boards', tall: false },
+  { src: '/asset/TECH%20QUIZ.webp', title: 'Tech Quiz Stage', tall: false },
+  { src: '/asset/treasure.webp', title: 'Campus Treasure Hunt', tall: true },
+  { src: '/asset/E-FOOTBALL.webp', title: 'E-Football Cup', tall: false },
+  { src: '/asset/ARM.webp', title: 'Arm Wrestling', tall: false },
+];
+
 export default async function HomePage() {
-  const [games, settings] = await Promise.all([
+  const [dbGames, settings] = await Promise.all([
     getActiveGames(),
     getSiteSettings(),
   ]);
 
+  const dbBySlug = new Map(dbGames.map((g) => [g.slug, g]));
+
+  const mergedEvents: HomepageEventItem[] = (
+    dbGames.length > 0
+      ? dbGames.map((g) => {
+          const catalog = EVENTS_CATALOG.find((c) => c.slug === g.slug);
+          return {
+            slug: g.slug,
+            name: g.name,
+            category: CATEGORY_BY_SLUG[g.slug] ?? 'Technical',
+            teamSize:
+              g.minTeamSize === g.maxTeamSize
+                ? g.minTeamSize === 1
+                  ? 'Solo'
+                  : `${g.minTeamSize} Players`
+                : `${g.minTeamSize}-${g.maxTeamSize} Players`,
+            prize: catalog?.prize ?? 'TBA',
+            summary: catalog?.summary ?? g.summary,
+            image: getGameImagePath(g.slug),
+            iconKey: g.iconKey,
+            date: g.date || 'TBA',
+            venue: g.venue || 'TBA',
+            registrationsCount: g._count?.registrations ?? 0,
+          };
+        })
+      : EVENTS_CATALOG.map((c) => ({
+          ...c,
+          date: dbBySlug.get(c.slug)?.date || 'TBA',
+          venue: dbBySlug.get(c.slug)?.venue || 'TBA',
+          registrationsCount: 0,
+        }))
+  );
+
   return (
     <div>
-      {/* Hero Section */}
-      <section className="relative overflow-hidden py-14 sm:py-20">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_75%_35%,rgba(57,255,136,0.12),transparent_52%),radial-gradient(circle_at_20%_70%,rgba(184,212,196,0.07),transparent_48%)]"
-        />
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+      {/* 1. HERO SECTION */}
+      <section className="relative overflow-hidden py-12 sm:py-20">
+        <div className="mx-auto grid max-w-[1280px] items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
           <div className="space-y-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-glow/35 bg-card/80 px-3.5 py-1.5 font-mono text-xs uppercase tracking-widest text-glow">
-              <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{settings.fest_subtitle} // {settings.fest_theme}</span>
-            </div>
+            <Badge>
+              <span className="h-1.5 w-1.5 rounded-full bg-[#22F08C]" aria-hidden="true" />
+              PRESENTED BY GCETTS // TEXAVISION 2K27
+            </Badge>
 
-            <h1 className="sr-only">AYASCHYA 27</h1>
+            <h1 className="sr-only">
+              Ayaschya 27 Techfest — Government College of Engineering &amp; Textile Technology, Serampore
+            </h1>
             <div className="max-w-xl">
               <img
                 src="/asset/ayaschya27-title.png"
                 alt="Presented by GCETTS — Ayaschya 27 Techfest"
                 width={1006}
                 height={456}
-                className="h-auto w-full object-contain drop-shadow-[0_12px_28px_rgba(57,255,136,0.22)]"
+                priority-hint="high"
+                className="h-auto w-full object-contain drop-shadow-[0_10px_24px_rgba(34,240,140,0.18)]"
               />
             </div>
 
-            <p className="max-w-2xl text-base leading-relaxed text-silver-green sm:text-lg">
-              The annual techfest of{' '}
-              <strong className="text-ink">{settings.college_name}</strong>,
-              presented by the {settings.committee_name}. Nineteen tactical,
-              technical, and arena challenges.
+            <p className="max-w-2xl text-lg leading-relaxed text-[#C2D4CA]">
+              The annual technical and gaming festival of{' '}
+              <strong className="font-semibold text-[#F2F7F4]">{settings.college_name}</strong>,
+              hosted by the {settings.committee_name}. Nineteen competitions across coding,
+              quizzes, esports, and campus sports at 12 William Carey Road, Serampore.
             </p>
 
             <TypingTerminal />
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
-              <Link
-                href="/student/login"
-                className="inline-flex items-center gap-2 rounded-md bg-glow px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#040c09] shadow-[0_0_24px_rgba(57,255,136,0.35)] transition-transform duration-200 hover:-translate-y-0.5"
-              >
-                Participate Now! <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/events"
-                className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-ink transition-colors duration-200 hover:border-glow hover:text-glow"
-              >
-                Explore {games.length} Games
-              </Link>
+              <Button href="/student/login" variant="primary">
+                Participate Now <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+              <Button href="#events" variant="secondary">
+                Explore {mergedEvents.length} Games
+              </Button>
             </div>
 
-            <div className="flex items-center gap-2 font-mono text-[11px] text-muted">
-              <ShieldCheck className="h-4 w-4 text-glow" aria-hidden="true" />
-              <span>Venue, time &amp; date announced soon (TBA) &bull; ML-DSA signed QR passes</span>
-            </div>
+            <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[#98ABA2]">
+              <ShieldCheck className="h-4 w-4 text-[#22F08C]" aria-hidden="true" />
+              <span>22.7525° N, 88.3426° E // ML-DSA SIGNED QR PASSES &amp; E2E PRIVACY</span>
+            </p>
           </div>
 
           <div className="flex justify-center lg:col-span-5">
@@ -77,92 +147,212 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <HazardDivider label="DOOMSDAY ARENA ROSTER" />
+      <div className="hazard-stripe" role="separator" aria-hidden="true" />
 
-      {/* Games Strip with real asset imagery */}
-      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-xs uppercase tracking-widest text-glow">
-              ACTIVE DEPLOYMENTS
-            </p>
-            <h2 className="mt-1 font-sans text-2xl font-bold text-ink sm:text-3xl">
-              Games &amp; Activities ({games.length})
-            </h2>
-          </div>
-          <Link
-            href="/events"
-            className="font-mono text-xs uppercase tracking-wider text-glow hover:underline"
-          >
-            View All Events &rarr;
-          </Link>
+      {/* 2. STATS STRIP */}
+      <section aria-label="Festival Highlights" className="bg-[#050A08]/55 py-10">
+        <div className="mx-auto grid max-w-[1280px] gap-4 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
+          {[
+            { label: 'COMPETITIONS', value: `${mergedEvents.length}`, sub: 'Technical, Gaming & Creative' },
+            { label: 'PRIZE POOL', value: 'TBA', sub: 'Announced by Finance Wing' },
+            { label: 'EXPECTED FOOTFALL', value: '1,500+', sub: 'Students across West Bengal' },
+            { label: 'CAMPUS HQ', value: 'SERAMPORE', sub: '12 William Carey Road' },
+          ].map((stat) => (
+            <Card key={stat.label} brackets className="p-5">
+              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#22F08C]">
+                {stat.label}
+              </p>
+              <p className="mt-2 font-sans text-3xl font-bold tracking-tight text-[#F2F7F4]">
+                {stat.value}
+              </p>
+              <p className="mt-1 text-sm text-[#98ABA2]">{stat.sub}</p>
+            </Card>
+          ))}
         </div>
+      </section>
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {games.slice(0, 8).map((game) => {
-            const imgPath = getGameImagePath(game.slug);
-            return (
-              <Link
-                key={game.id}
-                href={`/events/${game.slug}`}
-                className="group overflow-hidden rounded-lg border border-border bg-card transition-all duration-300 ease-out hover:-translate-y-1 hover:border-glow/60 hover:shadow-[0_12px_28px_rgba(4,12,9,0.5)]"
-              >
-                <div className="relative aspect-[3/2] w-full overflow-hidden bg-bg">
-                  {imgPath ? (
-                    <img
-                      src={imgPath}
-                      alt={game.name}
-                      width={450}
-                      height={300}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-glow">
-                      <GameIcon iconKey={game.iconKey} className="h-12 w-12" />
-                    </div>
-                  )}
-                  <span className="absolute right-2.5 top-2.5 rounded bg-bg/85 px-2 py-0.5 font-mono text-[10px] uppercase text-silver-green backdrop-blur-sm">
-                    {game.date || 'TBA'}
+      {/* 3. EVENTS GRID WITH FILTER TABS */}
+      <Section
+        id="events"
+        label="COMPETITION ROSTER"
+        title="Games & Activities"
+        subtitle="Browse all nineteen competitions by category. Venue, match time, and prize breakdowns update live once published by the Games Wing."
+        coords="SECTOR 01 // 19 ARENAS"
+      >
+        <Reveal>
+          <EventsFilterGrid events={mergedEvents} />
+        </Reveal>
+      </Section>
+
+      {/* 4. ABOUT SECTION */}
+      <Section
+        id="about"
+        label="ORGANIZING COMMITTEE"
+        title="Built by GCETTS Serampore"
+        coords="EST. 1908 // 2K26-27"
+      >
+        <Reveal>
+          <div className="grid gap-8 lg:grid-cols-12">
+            <Card brackets className="p-8 lg:col-span-7">
+              <p className="text-lg leading-relaxed text-[#C2D4CA]">
+                Presented under <strong className="text-[#F2F7F4]">Texavision 2k27</strong>,
+                Ayaschya 27 brings together engineers, coders, gamers, and debaters from
+                colleges across West Bengal. Every event is coordinated by the{' '}
+                <strong className="text-[#F2F7F4]">{settings.committee_name}</strong> across four
+                dedicated wings: General, Finance, Games, and Cultural.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-4">
+                <Button href="/about" variant="secondary">
+                  Meet the Committee &amp; CRs
+                </Button>
+                <Button href="/contact" variant="quiet">
+                  Contact Wing Heads
+                </Button>
+              </div>
+            </Card>
+
+            <Card className="flex flex-col justify-between p-8 lg:col-span-5">
+              <div className="space-y-4">
+                <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#22F08C]">
+                  CAMPUS COORDINATES
+                </p>
+                <p className="flex items-start gap-2.5 text-base text-[#F2F7F4]">
+                  <MapPin className="mt-1 h-4 w-4 shrink-0 text-[#22F08C]" aria-hidden="true" />
+                  <span>{settings.college_address}</span>
+                </p>
+                <p className="flex items-center gap-2.5 text-sm text-[#98ABA2]">
+                  <Calendar className="h-4 w-4 shrink-0 text-[#22F08C]" aria-hidden="true" />
+                  <span>Dates &amp; Room Allocations: TBA</span>
+                </p>
+              </div>
+              <p className="mt-6 border-t border-[rgba(34,240,140,0.12)] pt-4 font-mono text-[11px] uppercase tracking-[0.16em] text-[#98ABA2]">
+                FOUR WINGS // CLASS REPRESENTATIVES LIVE IN ADMIN
+              </p>
+            </Card>
+          </div>
+        </Reveal>
+      </Section>
+
+      {/* 5. SCHEDULE TIMELINE */}
+      <Section
+        id="schedule"
+        label="DISPATCH TIMELINE"
+        title="Schedule Overview"
+        subtitle="Exact timings and lab/ground allocations are marked TBA until finalized by the organizing committee."
+        coords="STATUS // STANDBY"
+      >
+        <Reveal>
+          <div className="grid gap-6 lg:grid-cols-3">
+            {SCHEDULE_PHASES.map((phase) => (
+              <Card key={phase.phase} brackets className="p-6">
+                <div className="flex items-center justify-between border-b border-[rgba(34,240,140,0.14)] pb-3">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#22F08C]">
+                    {phase.phase}
                   </span>
+                  <span className="font-mono text-[11px] text-[#98ABA2]">{phase.date}</span>
                 </div>
-                <div className="p-4">
-                  <h3 className="font-sans text-base font-bold uppercase tracking-wide text-ink transition-colors group-hover:text-glow">
-                    {game.name}
-                  </h3>
-                  <p className="mt-1 line-clamp-2 text-xs text-muted">{game.tagline}</p>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      <HazardDivider label="READY FOR DEPLOYMENT" />
-
-      {/* Participate Now Banner */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="flex flex-col items-start justify-between gap-6 rounded-xl border border-glow/35 bg-card p-8 md:flex-row md:items-center">
-          <div className="space-y-2">
-            <p className="font-mono text-xs uppercase tracking-widest text-glow">
-              ENLISTMENT OPEN
-            </p>
-            <h2 className="font-sans text-2xl font-bold text-ink sm:text-3xl">
-              Lock Your Slot in Ayaschya 27
-            </h2>
-            <p className="max-w-xl text-sm text-muted">
-              Create your student bunker account, form squads, receive ML-DSA signed QR passes,
-              and message organisers with end-to-end post-quantum encryption.
-            </p>
+                <ul className="mt-4 space-y-3 text-sm leading-relaxed text-[#C2D4CA]">
+                  {phase.items.map((item) => (
+                    <li key={item} className="flex items-start gap-2.5">
+                      <span
+                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#22F08C]"
+                        aria-hidden="true"
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ))}
           </div>
-          <Link
-            href="/student/login"
-            className="shrink-0 rounded-md bg-glow px-6 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#040c09] transition-transform duration-200 hover:-translate-y-0.5"
-          >
-            Participate Now!
-          </Link>
-        </div>
-      </section>
+        </Reveal>
+      </Section>
+
+      {/* 6. GALLERY (MASONRY, LAZY-LOADED) */}
+      <Section
+        id="gallery"
+        label="ARENA ARCHIVES"
+        title="Visual Gallery"
+        subtitle="Snapshots and official artwork across coding labs, esports brackets, and campus grounds."
+        coords="FEED // LAZY-LOADED"
+      >
+        <Reveal>
+          <div className="columns-1 gap-6 space-y-6 sm:columns-2 lg:columns-3">
+            {GALLERY_MASONRY.map((item) => (
+              <figure
+                key={item.title}
+                className="group break-inside-avoid overflow-hidden rounded-[14px] border border-[rgba(34,240,140,0.18)] bg-[#050A08]/75"
+              >
+                <div className={item.tall ? 'aspect-[4/3]' : 'aspect-[3/2]'}>
+                  <img
+                    src={item.src}
+                    alt={item.title}
+                    width={600}
+                    height={item.tall ? 450 : 400}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
+                  />
+                </div>
+                <figcaption className="flex items-center justify-between px-4 py-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[#C2D4CA]">
+                  <span>{item.title}</span>
+                  <span className="text-[#22F08C]">AYASCHYA 27</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+          <div className="mt-8 text-center">
+            <Button href="/gallery" variant="secondary">
+              Open Full Gallery
+            </Button>
+          </div>
+        </Reveal>
+      </Section>
+
+      {/* 7. SPONSORS */}
+      <Section
+        id="sponsors"
+        label="PARTNERSHIPS"
+        title="Sponsors & Supporters"
+        subtitle="Partner with GCETTS Serampore to reach 1,500+ engineering and textile technology students."
+        coords="TIERS // 2K27"
+      >
+        <Reveal>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { tier: 'TITLE PARTNER', slot: 'Texavision 2k27' },
+              { tier: 'POWERED BY', slot: 'Open Sponsorship Slot' },
+              { tier: 'GAMING PARTNER', slot: 'Open Sponsorship Slot' },
+              { tier: 'COMMUNITY PARTNER', slot: 'GCETTS Alumni & Clubs' },
+            ].map((sp) => (
+              <Card key={sp.tier} className="flex flex-col items-center justify-center p-8 text-center">
+                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#22F08C]">
+                  {sp.tier}
+                </span>
+                <p className="mt-2 font-sans text-lg font-semibold text-[#F2F7F4]">{sp.slot}</p>
+              </Card>
+            ))}
+          </div>
+          <div className="mt-8 text-center">
+            <Button href="/contact" variant="quiet">
+              Inquire About Sponsorship
+            </Button>
+          </div>
+        </Reveal>
+      </Section>
+
+      {/* 8. FAQ ACCORDION */}
+      <Section
+        id="faq"
+        label="BRIEFING & SUPPORT"
+        title="Frequently Asked Questions"
+        coords="DPDP 2023 // VERIFIED"
+      >
+        <Reveal>
+          <div className="mx-auto max-w-3xl">
+            <FaqAccordion />
+          </div>
+        </Reveal>
+      </Section>
     </div>
   );
 }

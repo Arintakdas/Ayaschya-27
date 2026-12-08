@@ -1,0 +1,57 @@
+import { NextResponse } from 'next/server';
+import { csvDb } from '@/lib/db';
+import { Role } from '@/lib/types';
+import { verifyPassword } from '@/lib/security/password';
+import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
+import { createPortalSession } from '@/lib/security/session';
+import { loginSchema } from '@/lib/security/validation';
+import { recordAuditEvent } from '@/lib/security/audit';
+
+export async function POST(request: Request) {
+  const ip = getClientIp(request.headers);
+  const rl = checkRateLimit(`student-login:${ip}`, 15, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'Too many login attempts.' }, { status: 429 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+  }
+
+  const parsed = loginSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Invalid credentials format' }, { status: 400 });
+  }
+
+  const email = parsed.data.email.toLowerCase();
+  const user = await csvDb.users.findByEmail(email);
+
+  if (!user || user.role !== Role.STUDENT || !user.passwordHash || user.deletedAt) {
+    return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
+  }
+
+  const valid = await verifyPassword(user.passwordHash, parsed.data.password);
+  if (!valid) {
+    return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
+  }
+
+  const { csrfToken } = await createPortalSession({
+    userId: user.id,
+    role: Role.STUDENT,
+    userAgent: request.headers.get('user-agent') || undefined,
+  });
+
+  await recordAuditEvent({
+    actorId: user.id,
+    actorRole: Role.STUDENT,
+    action: 'STUDENT_LOGIN',
+    targetType: 'User',
+    targetId: user.id,
+    details: {},
+  }).catch(() => {});
+
+  return NextResponse.json({ ok: true, csrfToken });
+}

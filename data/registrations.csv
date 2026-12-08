@@ -1,0 +1,1 @@
+id,userId,gameId,teamId,ticketCode,mldsaSignature,paymentStatus,amountPaise,razorpayOrderId,razorpayPaymentId,checkedInAt,checkedInBy,createdAt,updatedAt

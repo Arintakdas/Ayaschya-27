@@ -1,0 +1,13 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Inter:wght@300;400&display=swap');
+* { box-sizing: border-box; }
+html, body, #app { margin:0; width:100%; height:100%; overflow:hidden; background:#050908; }
+body { color:#d9dfd7; font-family:Inter, sans-serif; }
+canvas { display:block; width:100%; height:100%; }
+.vignette { position:fixed; inset:0; pointer-events:none; z-index:2; background:radial-gradient(ellipse at 50% 42%, transparent 28%, rgba(0,0,0,.34) 72%, #020403 120%); }
+.hud { position:fixed; z-index:3; left:clamp(22px,5vw,76px); bottom:clamp(28px,7vh,72px); pointer-events:none; text-shadow:0 2px 18px #000; }
+.eyebrow,.hint { font-size:9px; letter-spacing:.28em; color:#9aa99a; }
+h1 { font:500 clamp(34px,6vw,76px)/.98 Cinzel,serif; letter-spacing:.12em; margin:14px 0 10px; color:#e4e9df; }
+.hud p { color:#a4aea5; font-size:12px; letter-spacing:.08em; margin:0 0 28px; }
+.hint { color:#8fbd8a; font-size:8px; }
+.loading { position:fixed; z-index:4; top:50%; left:50%; transform:translate(-50%,-50%); color:#9ca99d; letter-spacing:.22em; font-size:10px; transition:opacity .5s; }
+.loading.hidden { opacity:0; }

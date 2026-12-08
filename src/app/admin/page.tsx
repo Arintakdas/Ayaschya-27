@@ -4,12 +4,12 @@ import { csvDb } from '@/lib/db';
 import { Role } from '@/lib/types';
 import { getPortalSession } from '@/lib/security/session';
 import { getSiteSettings } from '@/lib/site-data';
-import { AdminPortalClient } from '@/components/portals/AdminPortalClient';
+import { AdminPortalClient, type AdminStudentRow } from '@/components/portals/AdminPortalClient';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Admin Portal',
+  title: 'Admin Payment Desk',
   robots: { index: false, follow: false },
 };
 
@@ -19,19 +19,57 @@ export default async function AdminPortalPage() {
     redirect('/admin/login');
   }
 
-  const [games, settings, totalRegistrations] = await Promise.all([
+  const [games, students, allRegs, allPayments, emailLogs, settings] = await Promise.all([
     csvDb.games.listAll(),
+    csvDb.users.listStudents(),
+    csvDb.registrations.listAll(),
+    csvDb.payments.listAll(),
+    csvDb.emailLogs.listAll(),
     getSiteSettings(),
-    csvDb.registrations.countAll(),
   ]);
+
+  const gameById = new Map(games.map((g) => [g.id, g]));
+  const paymentByStudent = new Map(allPayments.map((p) => [p.studentId, p]));
+
+  const studentRows: AdminStudentRow[] = students.map((s) => {
+    const regs = allRegs.filter((r) => r.userId === s.id);
+    const pay = paymentByStudent.get(s.id) ?? null;
+    const chosenGames = regs.map((r) => {
+      const g = gameById.get(r.gameId);
+      return {
+        name: g?.name || 'Event',
+        pricePaise: g?.entryFeePaise ?? r.amountPaise,
+        ticketCode: r.ticketCode,
+      };
+    });
+    const totalPaise = chosenGames.reduce((sum, g) => sum + g.pricePaise, 0);
+    const emailLog = emailLogs.find((e) => e.to === s.email && e.template === 'PAYMENT_CONFIRMATION') ?? null;
+
+    return {
+      id: s.id,
+      name: s.name,
+      email: s.email,
+      phone: s.phone || '',
+      department: s.department || '',
+      year: s.year || '',
+      status: pay?.status === 'PAID' ? 'PAID' : regs.length > 0 ? 'PENDING' : 'INTERESTED',
+      method: pay?.method || null,
+      receiptNo: pay?.receiptNo || null,
+      reference: pay?.reference || null,
+      totalPaise: pay?.status === 'PAID' ? pay.amountPaise : totalPaise,
+      games: chosenGames,
+      emailStatus: emailLog?.status || null,
+    };
+  });
 
   return (
     <AdminPortalClient
       userName={session.user.name}
       csrfToken={session.csrfToken}
       games={games}
+      students={studentRows}
       settings={settings}
-      totalRegistrations={totalRegistrations}
+      totalRegistrations={allRegs.length}
     />
   );
 }

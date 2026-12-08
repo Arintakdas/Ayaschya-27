@@ -1,29 +1,45 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Lock, QrCode, Download, Trash2, LogOut } from 'lucide-react';
+import QRCode from 'qrcode';
+import { Check, Download, Lock, LogOut, QrCode, Trash2 } from 'lucide-react';
 import { hybridEncryptMessage } from '@/lib/security/pq-crypto';
 
 interface GameOption {
   id: string;
   name: string;
   slug: string;
+  summary: string;
+  date: string | null;
+  time: string | null;
   entryFeePaise: number;
 }
 
 interface RegistrationItem {
   id: string;
+  gameId: string;
   ticketCode: string;
   paymentStatus: string;
+  amountPaise: number;
   game: { name: string; slug: string };
 }
 
+interface PaymentInfo {
+  id: string;
+  amountPaise: number;
+  method: string | null;
+  status: 'PENDING' | 'PAID';
+  receiptNo: string | null;
+  confirmedAt: string | null;
+}
+
 interface StudentPortalClientProps {
-  user: { id: string; name: string; email: string; emailVerified: Date | null };
+  user: { id: string; name: string; email: string; emailVerified: string | null };
   csrfToken: string;
   games: GameOption[];
   registrations: RegistrationItem[];
+  payment: PaymentInfo | null;
   organiserPublicKeyJson: string;
 }
 
@@ -32,31 +48,73 @@ export function StudentPortalClient({
   csrfToken,
   games,
   registrations,
+  payment,
   organiserPublicKeyJson,
 }: StudentPortalClientProps) {
   const router = useRouter();
-  const [selectedGameId, setSelectedGameId] = useState(games[0]?.id || '');
+  const isPaid = payment?.status === 'PAID';
+
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    registrations.map((r) => r.gameId)
+  );
+  const [step, setStep] = useState<'choose' | 'summary'>(() =>
+    registrations.length > 0 ? 'summary' : 'choose'
+  );
+  const [qrDataUrl, setQrDataUrl] = useState('');
   const [msgSubject, setMsgSubject] = useState('');
   const [msgBody, setMsgBody] = useState('');
   const [feedback, setFeedback] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function handleRegister(e: React.FormEvent) {
-    e.preventDefault();
+  const statusLabel = isPaid
+    ? 'Paid'
+    : registrations.length > 0
+      ? 'Pending payment'
+      : 'Interested';
+
+  useEffect(() => {
+    if (!isPaid || registrations.length === 0) return;
+    const payload = JSON.stringify({
+      receiptNo: payment?.receiptNo || payment?.id,
+      studentId: user.id,
+      tickets: registrations.map((r) => r.ticketCode),
+    });
+    QRCode.toDataURL(payload, { width: 220, margin: 1 })
+      .then(setQrDataUrl)
+      .catch(() => {});
+  }, [isPaid, payment, registrations, user.id]);
+
+  function toggleGame(gameId: string) {
+    if (isPaid) return;
+    setSelectedIds((prev) =>
+      prev.includes(gameId) ? prev.filter((id) => id !== gameId) : [...prev, gameId]
+    );
+  }
+
+  async function handleSaveSelection() {
+    if (selectedIds.length === 0) {
+      setFeedback('Select at least one game before continuing.');
+      return;
+    }
     setBusy(true);
     setFeedback('');
     try {
-      const res = await fetch('/api/student/register', {
+      const res = await fetch('/api/student/selection', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-csrf-token': csrfToken,
         },
-        body: JSON.stringify({ gameId: selectedGameId }),
+        body: JSON.stringify({ gameIds: selectedIds }),
       });
       const data = await res.json();
-      setFeedback(res.ok ? `Ticket issued: ${data.registration.ticketCode}` : data.error);
-      if (res.ok) router.refresh();
+      if (!res.ok) {
+        setFeedback(data.error || 'Could not save selection');
+        return;
+      }
+      setFeedback('Selection saved. Status: Pending payment.');
+      setStep('summary');
+      router.refresh();
     } finally {
       setBusy(false);
     }
@@ -67,12 +125,11 @@ export function StudentPortalClient({
     setBusy(true);
     setFeedback('');
     try {
-      let pubBundle: { mlKemPublicKeyHex: string; x25519PublicKeyHex: string };
       if (!organiserPublicKeyJson) {
         setFeedback('Organiser E2E public key not configured yet in Master settings.');
         return;
       }
-      pubBundle = JSON.parse(organiserPublicKeyJson);
+      const pubBundle = JSON.parse(organiserPublicKeyJson);
       const encrypted = await hybridEncryptMessage(pubBundle, msgSubject, msgBody);
       const res = await fetch('/api/student/messages', {
         method: 'POST',
@@ -111,17 +168,23 @@ export function StudentPortalClient({
     router.push('/student/login');
   }
 
+  const serverSummaryTotalPaise = registrations.reduce((s, r) => s + r.amountPaise, 0);
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
         <div>
           <p className="font-mono text-xs uppercase tracking-widest text-glow">
-            // STUDENT BUNKER PORTAL
+            STUDENT BUNKER PORTAL
           </p>
           <h1 className="font-sans text-3xl font-bold text-ink">Welcome, {user.name}</h1>
-          <p className="font-mono text-xs text-muted">
-            {user.email} &bull; {user.emailVerified ? 'Email Verified' : 'Pending Verification'}
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-3 font-mono text-xs text-muted">
+            <span>{user.email}</span>
+            <span className="rounded border border-glow/40 bg-bg px-2.5 py-0.5 text-glow">
+              STATUS: {statusLabel.toUpperCase()}
+            </span>
+          </div>
         </div>
         <button
           type="button"
@@ -138,53 +201,148 @@ export function StudentPortalClient({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Event Registration */}
-        <section className="rounded-xl border border-border bg-card p-6 space-y-4">
-          <h2 className="font-sans text-xl font-bold text-ink">Register for a Game</h2>
-          <form onSubmit={handleRegister} className="space-y-4">
-            <select
-              value={selectedGameId}
-              onChange={(e) => setSelectedGameId(e.target.value)}
-              className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-ink"
-            >
-              {games.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name} ({g.entryFeePaise === 0 ? 'FREE' : `INR ${(g.entryFeePaise / 100).toFixed(2)}`})
-                </option>
-              ))}
-            </select>
+      {/* Step 1: Choose your games */}
+      {step === 'choose' && !isPaid && (
+        <section className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="font-sans text-2xl font-bold text-ink">Choose your games</h2>
+              <p className="text-sm text-muted">
+                Toggle Interested on the events you want to enter, then click Next to lock in your summary.
+              </p>
+            </div>
             <button
-              type="submit"
-              disabled={busy}
-              className="rounded-md bg-glow px-5 py-2.5 font-mono text-xs font-bold uppercase text-[#040c09]"
+              type="button"
+              disabled={busy || selectedIds.length === 0}
+              onClick={handleSaveSelection}
+              className="rounded-lg bg-glow px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-[#050A08] disabled:opacity-50"
             >
-              Issue ML-DSA Signed Pass
+              {busy ? 'SAVING...' : `Next (${selectedIds.length} Selected)`}
             </button>
-          </form>
+          </div>
 
-          <div className="pt-4 border-t border-border space-y-2">
-            <h3 className="font-mono text-xs uppercase text-glow">Your QR Passes</h3>
-            {registrations.length === 0 ? (
-              <p className="text-xs text-muted">No active registrations yet.</p>
-            ) : (
-              registrations.map((r) => (
-                <div key={r.id} className="flex items-center justify-between rounded border border-border bg-bg p-3 text-xs">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {games.map((g) => {
+              const interested = selectedIds.includes(g.id);
+              return (
+                <div
+                  key={g.id}
+                  className={`flex flex-col justify-between rounded-[14px] border p-5 transition-colors ${
+                    interested
+                      ? 'border-glow bg-card'
+                      : 'border-border bg-card/70 hover:border-glow/40'
+                  }`}
+                >
                   <div>
-                    <p className="font-bold text-ink">{r.game.name}</p>
-                    <p className="font-mono text-glow">{r.ticketCode}</p>
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-sans text-lg font-bold text-ink">{g.name}</h3>
+                      <span className="font-mono text-xs font-bold text-glow">
+                        INR {(g.entryFeePaise / 100).toFixed(0)}
+                      </span>
+                    </div>
+                    <p className="mt-2 line-clamp-2 text-xs text-muted">{g.summary}</p>
+                    <p className="mt-2 font-mono text-[11px] text-silver-green">
+                      {g.date || 'TBA'} &bull; {g.time || 'TBA'}
+                    </p>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 font-mono text-[10px]">
-                    <QrCode className="h-3.5 w-3.5 text-glow" /> {r.paymentStatus}
+
+                  <button
+                    type="button"
+                    aria-pressed={interested}
+                    onClick={() => toggleGame(g.id)}
+                    className={`mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border py-2 font-mono text-xs font-bold uppercase tracking-wider transition-colors ${
+                      interested
+                        ? 'border-glow bg-glow text-[#050A08]'
+                        : 'border-border bg-bg text-ink hover:border-glow'
+                    }`}
+                  >
+                    {interested && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {interested ? 'Interested' : 'Mark Interested'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Step 2: Summary & QR Ticket */}
+      {(step === 'summary' || isPaid) && (
+        <section className="grid gap-6 lg:grid-cols-12">
+          <div className="rounded-[14px] border border-border bg-card p-6 lg:col-span-7 space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="font-sans text-xl font-bold text-ink">
+                {isPaid ? 'Confirmed Registration & Passes' : 'Registration Summary'}
+              </h2>
+              {!isPaid && (
+                <button
+                  type="button"
+                  onClick={() => setStep('choose')}
+                  className="rounded border border-glow/40 px-3 py-1.5 font-mono text-xs uppercase text-glow hover:bg-glow hover:text-[#050A08]"
+                >
+                  Edit Selection
+                </button>
+              )}
+            </div>
+
+            <div className="divide-y divide-border">
+              {registrations.map((r) => (
+                <div key={r.id} className="flex items-center justify-between py-3 text-sm">
+                  <div>
+                    <p className="font-semibold text-ink">{r.game.name}</p>
+                    <p className="font-mono text-xs text-muted">{r.ticketCode}</p>
+                  </div>
+                  <span className="font-mono text-xs font-bold text-silver-green">
+                    INR {(r.amountPaise / 100).toFixed(2)}
                   </span>
                 </div>
-              ))
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between border-t border-border pt-4 font-mono">
+              <span className="text-xs uppercase text-muted">
+                Total ({statusLabel})
+              </span>
+              <span className="text-lg font-bold text-glow">
+                INR {((payment?.amountPaise ?? serverSummaryTotalPaise) / 100).toFixed(2)}
+              </span>
+            </div>
+
+            {!isPaid && (
+              <p className="rounded border border-border bg-bg p-3 font-mono text-xs text-muted">
+                Pay Cash or Online QR at the GCETTS registration desk. Your selection remains editable until payment is confirmed.
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-[14px] border border-border bg-card p-6 lg:col-span-5 flex flex-col items-center justify-center text-center space-y-3">
+            <QrCode className="h-6 w-6 text-glow" />
+            <h3 className="font-sans text-lg font-bold text-ink">Event Entry Ticket</h3>
+            {isPaid && qrDataUrl ? (
+              <>
+                <img
+                  src={qrDataUrl}
+                  alt="Ayaschya 27 Entry QR Ticket"
+                  width={220}
+                  height={220}
+                  className="rounded-lg border border-glow/40 bg-white p-2"
+                />
+                <p className="font-mono text-xs text-glow">
+                  Receipt: {payment?.receiptNo} &bull; {payment?.method}
+                </p>
+              </>
+            ) : (
+              <p className="text-xs text-muted">
+                Your QR ticket unlocks automatically as soon as an Admin confirms your Cash or Online payment.
+              </p>
             )}
           </div>
         </section>
+      )}
 
-        {/* E2E Encrypted Messages */}
-        <section className="rounded-xl border border-border bg-card p-6 space-y-4">
+      {/* E2E Encrypted Messages + DPDP */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-[14px] border border-border bg-card p-6 space-y-4">
           <div className="flex items-center gap-2">
             <Lock className="h-4 w-4 text-glow" />
             <h2 className="font-sans text-xl font-bold text-ink">
@@ -193,7 +351,7 @@ export function StudentPortalClient({
           </div>
           <p className="text-xs text-muted">
             Encrypted in your browser using hybrid ML-KEM-768 + X25519 + AES-256-GCM.
-            Server stores ciphertext only; admins cannot search or recover E2E data.
+            Server stores ciphertext only.
           </p>
           <form onSubmit={handleSendEncrypted} className="space-y-3">
             <input
@@ -205,8 +363,8 @@ export function StudentPortalClient({
             />
             <textarea
               required
-              rows={4}
-              placeholder="Message or document reference..."
+              rows={3}
+              placeholder="Message..."
               value={msgBody}
               onChange={(e) => setMsgBody(e.target.value)}
               className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-ink"
@@ -214,36 +372,37 @@ export function StudentPortalClient({
             <button
               type="submit"
               disabled={busy}
-              className="rounded-md border border-glow bg-glow/15 px-5 py-2.5 font-mono text-xs font-bold uppercase text-glow"
+              className="rounded-md border border-glow bg-glow/15 px-5 py-2 font-mono text-xs font-bold uppercase text-glow"
             >
               Encrypt &amp; Dispatch
             </button>
           </form>
         </section>
-      </div>
 
-      {/* DPDP Act Rights */}
-      <section className="rounded-xl border border-border bg-card p-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="font-sans text-lg font-bold text-ink">India DPDP Act Data Controls</h2>
-          <p className="text-xs text-muted">Export your personal data or request permanent erasure.</p>
-        </div>
-        <div className="flex gap-3">
-          <a
-            href="/api/student/dpdp/export"
-            className="inline-flex items-center gap-1.5 rounded border border-border bg-bg px-4 py-2 font-mono text-xs text-ink hover:border-glow"
-          >
-            <Download className="h-3.5 w-3.5 text-glow" /> Export JSON
-          </a>
-          <button
-            type="button"
-            onClick={handleDeleteAccount}
-            className="inline-flex items-center gap-1.5 rounded border border-red-500/40 bg-red-950/30 px-4 py-2 font-mono text-xs text-red-200"
-          >
-            <Trash2 className="h-3.5 w-3.5" /> Delete Account
-          </button>
-        </div>
-      </section>
+        <section className="rounded-[14px] border border-border bg-card p-6 flex flex-col justify-between gap-4">
+          <div>
+            <h2 className="font-sans text-lg font-bold text-ink">India DPDP Act Data Controls</h2>
+            <p className="mt-1 text-xs text-muted">
+              Export your personal data or request permanent erasure.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href="/api/student/dpdp/export"
+              className="inline-flex items-center gap-1.5 rounded border border-border bg-bg px-4 py-2 font-mono text-xs text-ink hover:border-glow"
+            >
+              <Download className="h-3.5 w-3.5 text-glow" /> Export JSON
+            </a>
+            <button
+              type="button"
+              onClick={handleDeleteAccount}
+              className="inline-flex items-center gap-1.5 rounded border border-red-500/40 bg-red-950/30 px-4 py-2 font-mono text-xs text-red-200"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Delete Account
+            </button>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

@@ -200,7 +200,17 @@ The `./data` directory is mounted into `/app/data` so all registrations, audit l
 
 ---
 
-## Phase 7 — Testing & Verification
+## Phase 7 — Configuring Email & Replacing Payment QR
+
+- **Email (Resend or Nodemailer SMTP)**:
+  - Set `RESEND_API_KEY` **or** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `EMAIL_FROM` in `.env` (or Vercel Environment Variables).
+  - Confirmation emails are queued with 3 retries, logged in `data/email_logs.csv`, and protected by an `idempotencyKey` on each payment so double-clicks never send duplicate emails. Failed deliveries can be re-triggered from the Admin Payment Desk (`Resend email`).
+- **Online Payment QR (`/public/payment-qr.png`)**:
+  - Replace `public/payment-qr.png` directly in the repo, or upload a new PNG from **Admin Portal → Payment QR Settings**.
+
+---
+
+## Phase 8 — Testing & Verification
 
 ```bash
 npm run typecheck   # TypeScript strict check

@@ -1,0 +1,2 @@
+id,studentId,amountPaise,method,status,confirmedBy,confirmedAt,reference,receiptNo,idempotencyKey,createdAt,updatedAt
+pay_1a06ecc8ea947b445878,test_stu_1796739734957,15000,CASH,PAID,admin_1,2026-12-08T14:22:14.957Z,SLIP-01,AY27-RCP-TEST01,pay_test_stu_1796739734957,2026-12-08T14:22:14.957Z,2026-12-08T14:22:14.957Z

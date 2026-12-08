@@ -5,10 +5,13 @@ import {
   ApprovalStatus,
   AuditLogRecord,
   DpdpRequestRecord,
+  EmailLogRecord,
   EncryptedMessageRecord,
   GalleryItemRecord,
   GameRecord,
   OrganizerRecord,
+  PaymentMethod,
+  PaymentRecord,
   PaymentStatus,
   RegistrationRecord,
   Role,
@@ -23,7 +26,8 @@ import {
 export const CSV_HEADERS = {
   users: [
     'id', 'email', 'name', 'phone', 'college', 'department', 'year', 'role',
-    'passwordHash', 'emailVerified', 'emailVerifyToken', 'totpSecret', 'totpEnabled',
+    'passwordHash', 'emailVerified', 'emailVerifyToken', 'passwordResetToken',
+    'passwordResetExpiresAt', 'totpSecret', 'totpEnabled',
     'dpdpConsentAt', 'dpdpConsentText', 'deletedAt', 'createdAt', 'updatedAt',
   ],
   sessions: [
@@ -43,6 +47,14 @@ export const CSV_HEADERS = {
     'id', 'userId', 'gameId', 'teamId', 'ticketCode', 'mldsaSignature',
     'paymentStatus', 'amountPaise', 'razorpayOrderId', 'razorpayPaymentId',
     'checkedInAt', 'checkedInBy', 'createdAt', 'updatedAt',
+  ],
+  payments: [
+    'id', 'studentId', 'amountPaise', 'method', 'status', 'confirmedBy',
+    'confirmedAt', 'reference', 'receiptNo', 'idempotencyKey', 'createdAt', 'updatedAt',
+  ],
+  email_logs: [
+    'id', 'to', 'subject', 'template', 'paymentId', 'idempotencyKey',
+    'status', 'attempts', 'lastError', 'sentAt', 'createdAt',
   ],
   transactions: [
     'id', 'registrationId', 'userId', 'type', 'amountPaise', 'currency',
@@ -92,6 +104,8 @@ function mapUser(r: Record<string, string>): UserRecord {
     passwordHash: nullable(r.passwordHash),
     emailVerified: nullable(r.emailVerified),
     emailVerifyToken: nullable(r.emailVerifyToken),
+    passwordResetToken: nullable(r.passwordResetToken),
+    passwordResetExpiresAt: nullable(r.passwordResetExpiresAt),
     totpSecret: nullable(r.totpSecret),
     totpEnabled: toBool(r.totpEnabled),
     dpdpConsentAt: nullable(r.dpdpConsentAt),
@@ -160,6 +174,39 @@ function mapRegistration(r: Record<string, string>): RegistrationRecord {
   };
 }
 
+function mapPayment(r: Record<string, string>): PaymentRecord {
+  return {
+    id: r.id,
+    studentId: r.studentId,
+    amountPaise: toInt(r.amountPaise, 0),
+    method: nullable(r.method) as PaymentMethod | null,
+    status: (r.status === 'PAID' ? 'PAID' : 'PENDING'),
+    confirmedBy: nullable(r.confirmedBy),
+    confirmedAt: nullable(r.confirmedAt),
+    reference: nullable(r.reference),
+    receiptNo: nullable(r.receiptNo),
+    idempotencyKey: nullable(r.idempotencyKey),
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+  };
+}
+
+function mapEmailLog(r: Record<string, string>): EmailLogRecord {
+  return {
+    id: r.id,
+    to: r.to,
+    subject: r.subject,
+    template: r.template,
+    paymentId: nullable(r.paymentId),
+    idempotencyKey: nullable(r.idempotencyKey),
+    status: (r.status === 'SENT' || r.status === 'FAILED' ? r.status : 'QUEUED'),
+    attempts: toInt(r.attempts, 0),
+    lastError: nullable(r.lastError),
+    sentAt: nullable(r.sentAt),
+    createdAt: r.createdAt,
+  };
+}
+
 function mapOrganizer(r: Record<string, string>): OrganizerRecord {
   return {
     id: r.id,
@@ -211,6 +258,13 @@ function mapAudit(r: Record<string, string>): AuditLogRecord {
 
 export const csvDb = {
   users: {
+    async listStudents(): Promise<UserRecord[]> {
+      const rows = await readCsvTable('users', CSV_HEADERS.users);
+      return rows
+        .map(mapUser)
+        .filter((u) => u.role === Role.STUDENT && !u.deletedAt)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
     async findByEmail(email: string): Promise<UserRecord | null> {
       const rows = await readCsvTable('users', CSV_HEADERS.users);
       const found = rows.find((r) => r.email.toLowerCase() === email.toLowerCase());
@@ -226,9 +280,26 @@ export const csvDb = {
       const found = rows.find((r) => r.emailVerifyToken === token);
       return found ? mapUser(found) : null;
     },
-    async create(data: Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt'>): Promise<UserRecord> {
+    async findByResetToken(token: string): Promise<UserRecord | null> {
+      const rows = await readCsvTable('users', CSV_HEADERS.users);
+      const found = rows.find((r) => r.passwordResetToken === token);
+      return found ? mapUser(found) : null;
+    },
+    async create(
+      data: Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt' | 'passwordResetToken' | 'passwordResetExpiresAt'> & {
+        passwordResetToken?: string | null;
+        passwordResetExpiresAt?: string | null;
+      }
+    ): Promise<UserRecord> {
       const now = new Date().toISOString();
-      const rec: UserRecord = { ...data, id: generateId('usr'), createdAt: now, updatedAt: now };
+      const rec: UserRecord = {
+        ...data,
+        passwordResetToken: data.passwordResetToken ?? null,
+        passwordResetExpiresAt: data.passwordResetExpiresAt ?? null,
+        id: generateId('usr'),
+        createdAt: now,
+        updatedAt: now,
+      };
       return mutateCsvTable('users', CSV_HEADERS.users, (rows) => ({
         rows: [...rows, rec as unknown as Record<string, unknown>],
         result: rec,
@@ -406,6 +477,48 @@ export const csvDb = {
         result: rec,
       }));
     },
+    async replaceForStudent(
+      studentId: string,
+      items: Array<Omit<RegistrationRecord, 'id' | 'createdAt' | 'updatedAt'>>
+    ): Promise<RegistrationRecord[]> {
+      const now = new Date().toISOString();
+      return mutateCsvTable('registrations', CSV_HEADERS.registrations, (rows) => {
+        const otherRows = rows.filter((r) => r.userId !== studentId);
+        const existingByGame = new Map<string, RegistrationRecord>();
+        for (const r of rows) {
+          if (r.userId === studentId) {
+            const mapped = mapRegistration(r);
+            existingByGame.set(mapped.gameId, mapped);
+          }
+        }
+        const seen = new Set<string>();
+        const newRegs: RegistrationRecord[] = [];
+        for (const item of items) {
+          if (seen.has(item.gameId)) continue;
+          seen.add(item.gameId);
+          const prev = existingByGame.get(item.gameId);
+          newRegs.push({
+            ...item,
+            id: prev?.id || generateId('reg'),
+            createdAt: prev?.createdAt || now,
+            updatedAt: now,
+          });
+        }
+        return {
+          rows: [...otherRows, ...(newRegs as unknown as Array<Record<string, unknown>>)],
+          result: newRegs,
+        };
+      });
+    },
+    async markAllPaidForStudent(studentId: string): Promise<void> {
+      const now = new Date().toISOString();
+      await mutateCsvTable('registrations', CSV_HEADERS.registrations, (rows) => ({
+        rows: rows.map((r) =>
+          r.userId === studentId ? { ...r, paymentStatus: PaymentStatus.PAID, updatedAt: now } : r
+        ),
+        result: undefined,
+      }));
+    },
     async update(id: string, patch: Partial<RegistrationRecord>): Promise<RegistrationRecord | null> {
       const now = new Date().toISOString();
       return mutateCsvTable('registrations', CSV_HEADERS.registrations, (rows) => {
@@ -413,6 +526,168 @@ export const csvDb = {
         const next = rows.map((r) => {
           if (r.id !== id) return r;
           updated = { ...mapRegistration(r), ...patch, updatedAt: now };
+          return updated as unknown as Record<string, unknown>;
+        });
+        return { rows: next, result: updated };
+      });
+    },
+  },
+
+  payments: {
+    async listAll(): Promise<PaymentRecord[]> {
+      const rows = await readCsvTable('payments', CSV_HEADERS.payments);
+      return rows.map(mapPayment);
+    },
+    async findByStudentId(studentId: string): Promise<PaymentRecord | null> {
+      const all = await this.listAll();
+      return all.find((p) => p.studentId === studentId) ?? null;
+    },
+    async upsertPendingForStudent(studentId: string, amountPaise: number): Promise<PaymentRecord> {
+      const now = new Date().toISOString();
+      return mutateCsvTable<PaymentRecord>('payments', CSV_HEADERS.payments, (rows) => {
+        const existingIdx = rows.findIndex((r) => r.studentId === studentId);
+        if (existingIdx >= 0) {
+          const existing = mapPayment(rows[existingIdx]);
+          if (existing.status === 'PAID') {
+            return { rows, result: existing };
+          }
+          const updated: PaymentRecord = {
+            ...existing,
+            amountPaise,
+            updatedAt: now,
+          };
+          const next: Array<Record<string, unknown>> = [...rows];
+          next[existingIdx] = updated as unknown as Record<string, unknown>;
+          return { rows: next, result: updated };
+        }
+        const created: PaymentRecord = {
+          id: generateId('pay'),
+          studentId,
+          amountPaise,
+          method: null,
+          status: 'PENDING',
+          confirmedBy: null,
+          confirmedAt: null,
+          reference: null,
+          receiptNo: null,
+          idempotencyKey: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        return {
+          rows: [...rows, created as unknown as Record<string, unknown>],
+          result: created,
+        };
+      });
+    },
+    async markPaidIdempotent(params: {
+      studentId: string;
+      amountPaise: number;
+      method: PaymentMethod;
+      confirmedBy: string;
+      reference: string | null;
+      receiptNo: string;
+      idempotencyKey: string;
+    }): Promise<{ payment: PaymentRecord; alreadyPaid: boolean }> {
+      const now = new Date().toISOString();
+      return mutateCsvTable<{ payment: PaymentRecord; alreadyPaid: boolean }>(
+        'payments',
+        CSV_HEADERS.payments,
+        (rows) => {
+          const idx = rows.findIndex((r) => r.studentId === params.studentId);
+          if (idx >= 0) {
+            const existing = mapPayment(rows[idx]);
+            if (existing.status === 'PAID') {
+              return { rows, result: { payment: existing, alreadyPaid: true } };
+            }
+            const updated: PaymentRecord = {
+              ...existing,
+              amountPaise: params.amountPaise,
+              method: params.method,
+              status: 'PAID',
+              confirmedBy: params.confirmedBy,
+              confirmedAt: now,
+              reference: params.reference,
+              receiptNo: params.receiptNo,
+              idempotencyKey: params.idempotencyKey,
+              updatedAt: now,
+            };
+            const next: Array<Record<string, unknown>> = [...rows];
+            next[idx] = updated as unknown as Record<string, unknown>;
+            return { rows: next, result: { payment: updated, alreadyPaid: false } };
+          }
+
+        const created: PaymentRecord = {
+          id: generateId('pay'),
+          studentId: params.studentId,
+          amountPaise: params.amountPaise,
+          method: params.method,
+          status: 'PAID',
+          confirmedBy: params.confirmedBy,
+          confirmedAt: now,
+          reference: params.reference,
+          receiptNo: params.receiptNo,
+          idempotencyKey: params.idempotencyKey,
+          createdAt: now,
+          updatedAt: now,
+        };
+        return {
+          rows: [...rows, created as unknown as Record<string, unknown>],
+          result: { payment: created, alreadyPaid: false },
+        };
+      });
+    },
+    async reverseToPending(studentId: string): Promise<PaymentRecord | null> {
+      const now = new Date().toISOString();
+      return mutateCsvTable('payments', CSV_HEADERS.payments, (rows) => {
+        let updated: PaymentRecord | null = null;
+        const next = rows.map((r) => {
+          if (r.studentId !== studentId) return r;
+          updated = {
+            ...mapPayment(r),
+            status: 'PENDING',
+            method: null,
+            confirmedBy: null,
+            confirmedAt: null,
+            updatedAt: now,
+          };
+          return updated as unknown as Record<string, unknown>;
+        });
+        return { rows: next, result: updated };
+      });
+    },
+  },
+
+  emailLogs: {
+    async listAll(): Promise<EmailLogRecord[]> {
+      const rows = await readCsvTable('email_logs', CSV_HEADERS.email_logs);
+      return rows.map(mapEmailLog).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
+    async findByIdempotencyKey(key: string): Promise<EmailLogRecord | null> {
+      const all = await this.listAll();
+      return all.find((e) => e.idempotencyKey === key && e.status === 'SENT') ?? null;
+    },
+    async findById(id: string): Promise<EmailLogRecord | null> {
+      const all = await this.listAll();
+      return all.find((e) => e.id === id) ?? null;
+    },
+    async create(data: Omit<EmailLogRecord, 'id' | 'createdAt'>): Promise<EmailLogRecord> {
+      const rec: EmailLogRecord = {
+        ...data,
+        id: generateId('eml'),
+        createdAt: new Date().toISOString(),
+      };
+      return mutateCsvTable('email_logs', CSV_HEADERS.email_logs, (rows) => ({
+        rows: [...rows, rec as unknown as Record<string, unknown>],
+        result: rec,
+      }));
+    },
+    async update(id: string, patch: Partial<EmailLogRecord>): Promise<EmailLogRecord | null> {
+      return mutateCsvTable('email_logs', CSV_HEADERS.email_logs, (rows) => {
+        let updated: EmailLogRecord | null = null;
+        const next = rows.map((r) => {
+          if (r.id !== id) return r;
+          updated = { ...mapEmailLog(r), ...patch };
           return updated as unknown as Record<string, unknown>;
         });
         return { rows: next, result: updated };

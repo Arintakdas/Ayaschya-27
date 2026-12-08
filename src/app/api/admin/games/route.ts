@@ -25,6 +25,11 @@ export async function POST(request: Request) {
   }
 
   const data = parsed.data;
+  const existing = data.id ? await csvDb.games.findById(data.id) : null;
+
+  // Admin cannot edit entryFeePaise prices
+  const lockedEntryFeePaise = existing ? existing.entryFeePaise : 0;
+
   const game = await csvDb.games.upsert({
     id: data.id,
     name: data.name,
@@ -40,7 +45,7 @@ export async function POST(request: Request) {
     active: data.active,
     minTeamSize: data.minTeamSize,
     maxTeamSize: data.maxTeamSize,
-    entryFeePaise: data.entryFeePaise,
+    entryFeePaise: lockedEntryFeePaise,
   });
 
   await recordAuditEvent({

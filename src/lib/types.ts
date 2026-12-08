@@ -14,6 +14,12 @@ export const PaymentStatus = {
 } as const;
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
 
+export const PaymentMethod = {
+  CASH: 'CASH',
+  ONLINE: 'ONLINE',
+} as const;
+export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod];
+
 export const Wing = {
   GENERAL: 'GENERAL',
   FINANCE: 'FINANCE',
@@ -52,6 +58,8 @@ export interface UserRecord {
   passwordHash: string | null;
   emailVerified: string | null;
   emailVerifyToken: string | null;
+  passwordResetToken: string | null;
+  passwordResetExpiresAt: string | null;
   totpSecret: string | null;
   totpEnabled: boolean;
   dpdpConsentAt: string | null;
@@ -124,6 +132,35 @@ export interface RegistrationRecord {
   checkedInBy: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  studentId: string;
+  amountPaise: number;
+  method: PaymentMethod | null;
+  status: 'PENDING' | 'PAID';
+  confirmedBy: string | null;
+  confirmedAt: string | null;
+  reference: string | null;
+  receiptNo: string | null;
+  idempotencyKey: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EmailLogRecord {
+  id: string;
+  to: string;
+  subject: string;
+  template: string;
+  paymentId: string | null;
+  idempotencyKey: string | null;
+  status: 'QUEUED' | 'SENT' | 'FAILED';
+  attempts: number;
+  lastError: string | null;
+  sentAt: string | null;
+  createdAt: string;
 }
 
 export interface TransactionRecord {

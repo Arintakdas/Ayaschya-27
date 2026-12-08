@@ -1,0 +1,2 @@
+id,to,subject,template,paymentId,idempotencyKey,status,attempts,lastError,sentAt,createdAt
+eml_b5da6852d5da557b9c25,student-test@gcetts.ac.in,Ayaschya 27: Payment confirmed,PAYMENT_CONFIRMATION,pay_1a06ecc8ea947b445878,email_idem_test_stu_1796739734957,SENT,1,,2026-12-08T14:22:15.002Z,2026-12-08T14:22:14.995Z

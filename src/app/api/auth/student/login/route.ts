@@ -38,6 +38,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
   }
 
+  if (!user.emailVerified) {
+    return NextResponse.json(
+      { error: 'Please verify your email address before logging in.' },
+      { status: 403 }
+    );
+  }
+
   const { csrfToken } = await createPortalSession({
     userId: user.id,
     role: Role.STUDENT,

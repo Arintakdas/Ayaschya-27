@@ -6,6 +6,7 @@ import { hashPassword } from '@/lib/security/password';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { studentSignupSchema } from '@/lib/security/validation';
 import { recordAuditEvent } from '@/lib/security/audit';
+import { sendVerificationEmail } from '@/lib/email';
 
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
@@ -56,6 +57,10 @@ export async function POST(request: Request) {
     deletedAt: null,
   });
 
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
+  const verifyUrl = `${baseUrl}/api/auth/student/verify?token=${emailVerifyToken}`;
+  await sendVerificationEmail(user.email, user.name, verifyUrl).catch(() => {});
+
   await recordAuditEvent({
     actorId: user.id,
     actorRole: Role.STUDENT,
@@ -68,7 +73,8 @@ export async function POST(request: Request) {
   return NextResponse.json(
     {
       ok: true,
-      message: 'Account created! Check your inbox for the verification link, then sign in.',
+      message: 'Account created! Please verify your email using the link sent to your inbox before logging in.',
+      ...(process.env.NODE_ENV !== 'production' ? { verifyUrl } : {}),
     },
     { status: 201 }
   );

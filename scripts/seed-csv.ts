@@ -15,6 +15,7 @@ const GAMES = [
     sort: 1,
     minTeamSize: 1,
     maxTeamSize: 1,
+    entryFeePaise: 5000,
   },
   {
     name: 'Pass the Ball',
@@ -344,7 +345,7 @@ async function main() {
     time: '',
     date: '',
     active: true,
-    entryFeePaise: 0,
+    entryFeePaise: (g as { entryFeePaise?: number }).entryFeePaise ?? 10000,
     createdAt: now,
     updatedAt: now,
   }));
@@ -362,6 +363,8 @@ async function main() {
     'sessions',
     'webauthn_credentials',
     'registrations',
+    'payments',
+    'email_logs',
     'transactions',
     'approvals',
     'encrypted_messages',

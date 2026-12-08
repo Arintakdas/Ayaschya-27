@@ -19,9 +19,10 @@ export default async function StudentPortalPage() {
     redirect('/student/login');
   }
 
-  const [games, rawRegs, settings] = await Promise.all([
+  const [games, rawRegs, payment, settings] = await Promise.all([
     csvDb.games.listActive(),
     csvDb.registrations.listByUserId(session.userId),
+    csvDb.payments.findByStudentId(session.userId),
     getSiteSettings(),
   ]);
 
@@ -30,8 +31,10 @@ export default async function StudentPortalPage() {
     const g = gameById.get(r.gameId);
     return {
       id: r.id,
+      gameId: r.gameId,
       ticketCode: r.ticketCode,
       paymentStatus: r.paymentStatus,
+      amountPaise: g?.entryFeePaise ?? r.amountPaise,
       game: { name: g?.name || 'Event', slug: g?.slug || '' },
     };
   });
@@ -42,11 +45,12 @@ export default async function StudentPortalPage() {
         id: session.user.id,
         name: session.user.name,
         email: session.user.email,
-        emailVerified: session.user.emailVerified ? new Date(session.user.emailVerified) : null,
+        emailVerified: session.user.emailVerified,
       }}
       csrfToken={session.csrfToken}
       games={games}
       registrations={registrations}
+      payment={payment}
       organiserPublicKeyJson={settings.organiser_e2e_public_key}
     />
   );

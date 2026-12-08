@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ApprovalActionType, ApprovalStatus, Role } from '@/lib/types';
+import { ApprovalActionType, ApprovalStatus, PaymentMethod, Role } from '@/lib/types';
 import { parseCsv, serializeCsv } from '@/lib/csv-db';
+import { csvDb } from '@/lib/db';
+import { sendEmailIdempotent } from '@/lib/email';
 import { hashPassword, verifyPassword } from '@/lib/security/password';
 import { assertPortalRole, PORTAL_COOKIE_NAMES } from '@/lib/security/session';
 import { requiresDualApproval, validateSecondApprover } from '@/lib/security/two-person';
@@ -211,5 +213,56 @@ describe('RFC 4180 CSV Database Engine', () => {
     const csv = serializeCsv(headers, input);
     const parsed = parseCsv(csv);
     expect(parsed).toEqual(input);
+  });
+});
+
+describe('Idempotent Payment Confirmation & Email Delivery', () => {
+  it('marks payment PAID once and prevents duplicate emails on double-click', async () => {
+    const studentId = `test_stu_${Date.now()}`;
+    const first = await csvDb.payments.markPaidIdempotent({
+      studentId,
+      amountPaise: 15000,
+      method: PaymentMethod.CASH,
+      confirmedBy: 'admin_1',
+      reference: 'SLIP-01',
+      receiptNo: 'AY27-RCP-TEST01',
+      idempotencyKey: `pay_${studentId}`,
+    });
+    expect(first.alreadyPaid).toBe(false);
+    expect(first.payment.status).toBe('PAID');
+
+    const second = await csvDb.payments.markPaidIdempotent({
+      studentId,
+      amountPaise: 15000,
+      method: PaymentMethod.CASH,
+      confirmedBy: 'admin_1',
+      reference: 'SLIP-01',
+      receiptNo: 'AY27-RCP-TEST02',
+      idempotencyKey: `pay_${studentId}`,
+    });
+    expect(second.alreadyPaid).toBe(true);
+
+    const idemKey = `email_idem_${studentId}`;
+    const e1 = await sendEmailIdempotent({
+      to: 'student-test@gcetts.ac.in',
+      subject: 'Ayaschya 27: Payment confirmed',
+      text: 'Confirmed',
+      html: '<p>Confirmed</p>',
+      template: 'PAYMENT_CONFIRMATION',
+      paymentId: first.payment.id,
+      idempotencyKey: idemKey,
+    });
+    expect(e1.skipped).toBe(false);
+
+    const e2 = await sendEmailIdempotent({
+      to: 'student-test@gcetts.ac.in',
+      subject: 'Ayaschya 27: Payment confirmed',
+      text: 'Confirmed',
+      html: '<p>Confirmed</p>',
+      template: 'PAYMENT_CONFIRMATION',
+      paymentId: first.payment.id,
+      idempotencyKey: idemKey,
+    });
+    expect(e2.skipped).toBe(true);
   });
 });

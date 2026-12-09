@@ -7,7 +7,7 @@ export function HazardDivider({ label }: { label?: string }) {
       {label && (
         <div className="mx-auto max-w-7xl px-4 pt-2 sm:px-6 lg:px-8">
           <span className="font-mono text-[11px] uppercase tracking-[0.25em] text-glow">
-            // {label}
+            {'//'} {label}
           </span>
         </div>
       )}

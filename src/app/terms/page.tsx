@@ -13,7 +13,7 @@ export default async function TermsPage() {
   return (
     <article className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8 space-y-6">
       <p className="font-mono text-xs uppercase tracking-widest text-glow">
-        // CODE OF CONDUCT &amp; TERMS
+        {'//'} CODE OF CONDUCT &amp; TERMS
       </p>
       <h1 className="font-sans text-3xl font-bold text-ink sm:text-4xl">
         Terms of Service

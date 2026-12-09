@@ -33,7 +33,7 @@ export function LoginShell({
           <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
             <div>
               <p className="font-mono text-[11px] uppercase tracking-widest text-glow">
-                // ACTIVE ROSTER
+                {'//'} ACTIVE ROSTER
               </p>
               <h2 className="font-sans text-2xl font-bold text-ink">
                 Doomsday Games
@@ -75,7 +75,7 @@ export function LoginShell({
           }`}
         >
           <p className="mb-2 font-mono text-[11px] uppercase tracking-widest text-glow">
-            // {portalLabel}
+            {'//'} {portalLabel}
           </p>
           {children}
         </section>

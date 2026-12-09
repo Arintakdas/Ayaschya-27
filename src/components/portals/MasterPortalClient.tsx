@@ -61,7 +61,7 @@ export function MasterPortalClient({
           <KeyRound className="h-7 w-7 text-glow" />
           <div>
             <p className="font-mono text-xs uppercase tracking-widest text-glow">
-              // MASTER LAUNCH-KEY VAULT (FIDO2 VERIFIED)
+              {'//'} MASTER LAUNCH-KEY VAULT (FIDO2 VERIFIED)
             </p>
             <h1 className="font-sans text-3xl font-bold text-ink">Master Console — {user.name}</h1>
           </div>

@@ -28,7 +28,7 @@ export default async function AboutPage() {
     <div className="py-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <p className="font-mono text-xs uppercase tracking-[0.25em] text-glow">
-          // {settings.committee_name}
+          {'//'} {settings.committee_name}
         </p>
         <h1 className="mt-2 font-sans text-3xl font-bold text-ink sm:text-5xl">
           About Ayaschya 27

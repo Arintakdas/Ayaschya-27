@@ -20,7 +20,7 @@
     "@noble/post-quantum": "0.2.1",
     "@react-three/drei": "^10.0.0",
     "@react-three/fiber": "^9.0.0",
-    "@simplewebauthn/browser": "^13.0.0",
+    "@simplewebauthn/browser": "^14.0.0",
     "@simplewebauthn/server": "^13.0.0",
     "argon2": "^0.41.1",
     "framer-motion": "^15.0.2",

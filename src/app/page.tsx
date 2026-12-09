@@ -141,7 +141,7 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <div className="flex justify-center md:col-span-5 md:justify-end md:pt-4">
+          <div className="order-first flex justify-center md:order-last md:col-span-5 md:justify-end md:pt-4">
             <DoomsdayClock />
           </div>
         </div>

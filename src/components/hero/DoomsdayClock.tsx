@@ -41,7 +41,7 @@ export function DoomsdayClock() {
         width={480}
         height={460}
         style={{ transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' }}
-        className="doom-mask-fade h-80 w-auto max-w-full select-none object-contain will-change-transform drop-shadow-[0_0_24px_rgba(34,240,140,0.18)] sm:h-[440px] lg:h-[480px]"
+        className="doom-mask-fade h-60 w-auto max-w-full select-none object-contain will-change-transform drop-shadow-[0_0_24px_rgba(34,240,140,0.18)] sm:h-80 md:h-[440px] lg:h-[480px]"
       />
     </div>
   );

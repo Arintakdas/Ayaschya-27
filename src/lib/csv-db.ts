@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { isGoogleSheetsConfigured, readSheetTable, writeSheetTable } from './sheets-db';
 
 const BUNDLED_DATA_DIR = path.join(process.cwd(), 'data');
 const DATA_DIR = process.env.CSV_DATA_DIR
@@ -123,6 +124,16 @@ export async function readCsvTable(
   tableName: string,
   headers: string[]
 ): Promise<Array<Record<string, string>>> {
+  if (isGoogleSheetsConfigured()) {
+    try {
+      const sheetRows = await readSheetTable(tableName, headers);
+      if (sheetRows !== null) {
+        return sheetRows;
+      }
+    } catch {
+      // Fallback to local CSV if Google Sheets is temporarily unreachable
+    }
+  }
   await ensureVercelSeedFile(tableName);
   const filePath = path.join(DATA_DIR, `${tableName}.csv`);
   try {
@@ -143,6 +154,9 @@ export async function writeCsvTable(
   headers: string[],
   rows: Array<Record<string, unknown>>
 ): Promise<void> {
+  if (isGoogleSheetsConfigured()) {
+    await writeSheetTable(tableName, headers, rows).catch(() => {});
+  }
   const filePath = path.join(DATA_DIR, `${tableName}.csv`);
   await fs.mkdir(DATA_DIR, { recursive: true });
   const tmpPath = `${filePath}.${crypto.randomBytes(6).toString('hex')}.tmp`;

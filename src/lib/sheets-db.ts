@@ -1,0 +1,172 @@
+import crypto from 'node:crypto';
+
+let cachedToken: { token: string; expiresAt: number } | null = null;
+
+function base64Url(input: Buffer | string): string {
+  return Buffer.from(input)
+    .toString('base64')
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+}
+
+export function isGoogleSheetsConfigured(): boolean {
+  return Boolean(
+    process.env.GOOGLE_SHEETS_WEBAPP_URL ||
+      (process.env.GOOGLE_SHEETS_SPREADSHEET_ID &&
+        process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL &&
+        process.env.GOOGLE_PRIVATE_KEY)
+  );
+}
+
+async function getGoogleAccessToken(): Promise<string> {
+  if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) {
+    return cachedToken.token;
+  }
+
+  const clientEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL!;
+  const privateKey = process.env.GOOGLE_PRIVATE_KEY!.replace(/\\n/g, '\n');
+  const nowSec = Math.floor(Date.now() / 1000);
+
+  const header = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = base64Url(
+    JSON.stringify({
+      iss: clientEmail,
+      scope: 'https://www.googleapis.com/auth/spreadsheets',
+      aud: 'https://oauth2.googleapis.com/token',
+      exp: nowSec + 3600,
+      iat: nowSec,
+    })
+  );
+
+  const signingInput = `${header}.${claim}`;
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(signingInput);
+  const signature = base64Url(signer.sign(privateKey));
+  const assertion = `${signingInput}.${signature}`;
+
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Google OAuth token failed (${res.status})`);
+  }
+
+  const data = (await res.json()) as { access_token: string; expires_in: number };
+  cachedToken = {
+    token: data.access_token,
+    expiresAt: Date.now() + data.expires_in * 1000,
+  };
+  return data.access_token;
+}
+
+export async function readSheetTable(
+  tableName: string,
+  headers: string[]
+): Promise<Array<Record<string, string>> | null> {
+  const webappUrl = process.env.GOOGLE_SHEETS_WEBAPP_URL;
+  if (webappUrl) {
+    const res = await fetch(`${webappUrl}?table=${encodeURIComponent(tableName)}`, {
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { rows?: Array<Record<string, string>> };
+    return Array.isArray(json.rows) ? json.rows : [];
+  }
+
+  const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
+  if (!spreadsheetId || !process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) {
+    return null;
+  }
+
+  const token = await getGoogleAccessToken();
+  const range = encodeURIComponent(`${tableName}!A1:Z`);
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    }
+  );
+
+  if (res.status === 400 || res.status === 404) {
+    return [];
+  }
+  if (!res.ok) {
+    throw new Error(`Google Sheets read failed (${res.status})`);
+  }
+
+  const data = (await res.json()) as { values?: string[][] };
+  const values = data.values || [];
+  if (values.length <= 1) return [];
+
+  const sheetHeaders = values[0].length > 0 ? values[0] : headers;
+  return values.slice(1).map((row) => {
+    const obj: Record<string, string> = {};
+    for (let i = 0; i < sheetHeaders.length; i++) {
+      obj[sheetHeaders[i]] = row[i] ?? '';
+    }
+    return obj;
+  });
+}
+
+export async function writeSheetTable(
+  tableName: string,
+  headers: string[],
+  rows: Array<Record<string, unknown>>
+): Promise<boolean> {
+  const webappUrl = process.env.GOOGLE_SHEETS_WEBAPP_URL;
+  if (webappUrl) {
+    const res = await fetch(webappUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        table: tableName,
+        headers,
+        rows,
+        secret: process.env.GOOGLE_SHEETS_WEBAPP_SECRET || '',
+      }),
+    });
+    return res.ok;
+  }
+
+  const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
+  if (!spreadsheetId || !process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) {
+    return false;
+  }
+
+  const token = await getGoogleAccessToken();
+  const matrix = [
+    headers,
+    ...rows.map((r) => headers.map((h) => (r[h] === null || r[h] === undefined ? '' : String(r[h])))),
+  ];
+
+  const clearRange = encodeURIComponent(`${tableName}!A1:Z`);
+  await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${clearRange}:clear`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
+
+  const putRes = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${clearRange}?valueInputOption=RAW`,
+    {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ values: matrix }),
+    }
+  );
+
+  return putRes.ok;
+}

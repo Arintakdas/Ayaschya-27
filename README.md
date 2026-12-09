@@ -207,6 +207,9 @@ The `./data` directory is mounted into `/app/data` so all registrations, audit l
   - Confirmation emails are queued with 3 retries, logged in `data/email_logs.csv`, and protected by an `idempotencyKey` on each payment so double-clicks never send duplicate emails. Failed deliveries can be re-triggered from the Admin Payment Desk (`Resend email`).
 - **Online Payment QR (`/public/payment-qr.png`)**:
   - Replace `public/payment-qr.png` directly in the repo, or upload a new PNG from **Admin Portal → Payment QR Settings**.
+- **Google Sheets Database (Optional Cloud Persistence for Vercel)**:
+  - **Option A (Google Sheets API v4)**: Set `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, and `GOOGLE_PRIVATE_KEY` in Vercel Environment Variables and share your Google Sheet with the service account email.
+  - **Option B (Google Apps Script)**: Open **Extensions → Apps Script** in your Google Sheet, paste `scripts/google-apps-script.gs`, deploy as a Web App, and set `GOOGLE_SHEETS_WEBAPP_URL` + `GOOGLE_SHEETS_WEBAPP_SECRET`.
 
 ---
 

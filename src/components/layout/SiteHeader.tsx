@@ -59,7 +59,10 @@ export function SiteHeader({ texavisionUrl = 'https://texavision.co.in' }: SiteH
           </a>
         </nav>
 
-        <div className="hidden items-center md:flex">
+        <div className="hidden items-center gap-2.5 md:flex">
+          <Button href="/admin/login" variant="secondary" className="px-3.5 py-2 text-[11px]">
+            Admin Login
+          </Button>
           <Button href="/student/login" variant="quiet" className="px-4 py-2 text-[11px]">
             Participate Now
           </Button>
@@ -105,7 +108,10 @@ export function SiteHeader({ texavisionUrl = 'https://texavision.co.in' }: SiteH
             >
               Texavision <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
-            <div className="pt-2">
+            <div className="flex flex-col gap-2 pt-2">
+              <Button href="/admin/login" variant="secondary" className="w-full">
+                Admin Login
+              </Button>
               <Button href="/student/login" variant="primary" className="w-full">
                 Participate Now
               </Button>

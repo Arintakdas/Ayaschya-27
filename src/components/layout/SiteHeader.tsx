@@ -37,7 +37,7 @@ export function SiteHeader({ texavisionUrl = 'https://texavision.co.in' }: SiteH
         </Link>
 
         <nav
-          className="hidden items-center gap-7 font-mono text-[11px] uppercase tracking-[0.16em] lg:flex"
+          className="hidden items-center gap-6 font-mono text-[11px] uppercase tracking-[0.16em] md:flex"
           aria-label="Primary Navigation"
         >
           {navItems.map((item) => (
@@ -59,7 +59,7 @@ export function SiteHeader({ texavisionUrl = 'https://texavision.co.in' }: SiteH
           </a>
         </nav>
 
-        <div className="hidden items-center lg:flex">
+        <div className="hidden items-center md:flex">
           <Button href="/student/login" variant="quiet" className="px-4 py-2 text-[11px]">
             Participate Now
           </Button>
@@ -71,7 +71,7 @@ export function SiteHeader({ texavisionUrl = 'https://texavision.co.in' }: SiteH
           aria-expanded={open}
           aria-controls="mobile-nav-drawer"
           aria-label="Toggle navigation menu"
-          className="rounded-lg border border-[rgba(34,240,140,0.22)] bg-[#050A08]/80 p-2 text-[#F2F7F4] lg:hidden"
+          className="rounded-lg border border-[rgba(34,240,140,0.22)] bg-[#050A08]/80 p-2 text-[#F2F7F4] md:hidden"
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -81,7 +81,7 @@ export function SiteHeader({ texavisionUrl = 'https://texavision.co.in' }: SiteH
       {open && (
         <div
           id="mobile-nav-drawer"
-          className="border-t border-[rgba(34,240,140,0.16)] bg-[#050A08]/95 px-4 py-5 backdrop-blur-lg lg:hidden"
+          className="border-t border-[rgba(34,240,140,0.16)] bg-[#050A08]/95 px-4 py-5 backdrop-blur-lg md:hidden"
         >
           <nav
             className="flex flex-col gap-3 font-mono text-xs uppercase tracking-[0.16em]"

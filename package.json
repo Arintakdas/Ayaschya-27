@@ -17,7 +17,7 @@
   "dependencies": {
     "@noble/curves": "1.9.7",
     "@noble/hashes": "1.8.0",
-    "@noble/post-quantum": "0.2.1",
+    "@noble/post-quantum": "0.7.1",
     "@react-three/drei": "^10.0.0",
     "@react-three/fiber": "^9.0.0",
     "@simplewebauthn/browser": "^13.0.0",

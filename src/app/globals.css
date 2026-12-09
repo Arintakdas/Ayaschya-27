@@ -77,10 +77,10 @@ body::after {
   border-bottom: 1px solid rgba(34, 240, 140, 0.22);
 }
 
-/* Soft gradient fade mask for Doctor Doom sentinel */
+/* Soft all-around gradient fade mask for Doctor Doom sentinel (eliminates rectangular edges) */
 .doom-mask-fade {
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 68%, rgba(0, 0, 0, 0) 100%);
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 68%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 72% 76% at 50% 48%, rgba(0, 0, 0, 1) 42%, rgba(0, 0, 0, 0) 98%);
+  mask-image: radial-gradient(ellipse 72% 76% at 50% 48%, rgba(0, 0, 0, 1) 42%, rgba(0, 0, 0, 0) 98%);
 }
 
 /* WCAG 2.2 AA accessible focus ring */

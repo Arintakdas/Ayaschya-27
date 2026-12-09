@@ -28,7 +28,7 @@ export function DoomsdayClock() {
   }, [reducedMotion]);
 
   return (
-    <div className="relative flex w-full max-w-[460px] items-end justify-center">
+    <div className="relative flex w-full max-w-[480px] items-start justify-center lg:justify-end">
       {/* Faint emerald rim aura behind silhouette */}
       <div
         aria-hidden="true"
@@ -38,10 +38,10 @@ export function DoomsdayClock() {
         ref={imgRef}
         src="/asset/doomsday-hero.png"
         alt="Ayaschya 27 Doomsday Sentinel"
-        width={460}
-        height={440}
+        width={480}
+        height={460}
         style={{ transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' }}
-        className="doom-mask-fade h-80 w-auto max-w-full select-none object-contain will-change-transform drop-shadow-[0_0_24px_rgba(34,240,140,0.18)] sm:h-[430px]"
+        className="doom-mask-fade h-80 w-auto max-w-full select-none object-contain will-change-transform drop-shadow-[0_0_24px_rgba(34,240,140,0.18)] sm:h-[440px] lg:h-[480px]"
       />
     </div>
   );

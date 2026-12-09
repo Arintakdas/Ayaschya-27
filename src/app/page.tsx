@@ -95,8 +95,8 @@ export default async function HomePage() {
   return (
     <div>
       {/* 1. HERO SECTION */}
-      <section className="relative overflow-hidden py-12 sm:py-20">
-        <div className="mx-auto grid max-w-[1280px] items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+      <section className="relative overflow-hidden py-10 sm:py-16">
+        <div className="mx-auto grid max-w-[1280px] items-start gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
           <div className="space-y-6 lg:col-span-7">
             <Badge>
               <span className="h-1.5 w-1.5 rounded-full bg-[#22F08C]" aria-hidden="true" />
@@ -141,7 +141,7 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <div className="flex justify-center lg:col-span-5">
+          <div className="flex justify-center lg:col-span-5 lg:justify-end lg:pt-4">
             <DoomsdayClock />
           </div>
         </div>

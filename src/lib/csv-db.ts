@@ -120,6 +120,8 @@ export function serializeCsv(
   return [headerLine, ...dataLines].join('\n') + '\n';
 }
 
+const AUTO_SEED_TABLES = new Set(['games', 'settings', 'organizers']);
+
 export async function readCsvTable(
   tableName: string,
   headers: string[]
@@ -128,6 +130,15 @@ export async function readCsvTable(
     try {
       const sheetRows = await readSheetTable(tableName, headers);
       if (sheetRows !== null) {
+        if (sheetRows.length === 0 && AUTO_SEED_TABLES.has(tableName)) {
+          await ensureVercelSeedFile(tableName);
+          const seedRaw = await fs.readFile(path.join(DATA_DIR, `${tableName}.csv`), 'utf8').catch(() => '');
+          const seedRows = seedRaw ? parseCsv(seedRaw) : [];
+          if (seedRows.length > 0) {
+            await writeSheetTable(tableName, headers, seedRows).catch(() => {});
+            return seedRows;
+          }
+        }
         return sheetRows;
       }
     } catch {

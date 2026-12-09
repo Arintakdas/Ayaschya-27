@@ -108,6 +108,9 @@ export function StudentAuthForm() {
     }
   }
 
+  const inputCls =
+    'w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08]/60 px-3.5 py-2.5 text-sm text-[#F2F7F4] placeholder:text-[#98ABA2]/60 backdrop-blur-sm focus:border-[#22F08C] focus:outline-none';
+
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
@@ -160,7 +163,7 @@ export function StudentAuthForm() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-ink"
+                className={inputCls}
               />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -173,7 +176,7 @@ export function StudentAuthForm() {
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-ink"
+                  className={inputCls}
                 />
               </div>
               <div>
@@ -185,7 +188,7 @@ export function StudentAuthForm() {
                   required
                   value={year}
                   onChange={(e) => setYear(e.target.value)}
-                  className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-ink"
+                  className={inputCls}
                 />
               </div>
             </div>
@@ -199,7 +202,7 @@ export function StudentAuthForm() {
                   required
                   value={college}
                   onChange={(e) => setCollege(e.target.value)}
-                  className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-ink"
+                  className={inputCls}
                 />
               </div>
               <div>
@@ -211,7 +214,7 @@ export function StudentAuthForm() {
                   required
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
-                  className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-ink"
+                  className={inputCls}
                 />
               </div>
             </div>
@@ -229,7 +232,7 @@ export function StudentAuthForm() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-ink"
+              className={inputCls}
             />
           </div>
         )}
@@ -246,7 +249,7 @@ export function StudentAuthForm() {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-ink"
+              className={inputCls}
             />
           </div>
         )}
@@ -262,7 +265,7 @@ export function StudentAuthForm() {
                 required
                 value={resetToken}
                 onChange={(e) => setResetToken(e.target.value)}
-                className="w-full rounded border border-border bg-bg px-3 py-2 font-mono text-xs text-ink"
+                className={`${inputCls} font-mono text-xs`}
               />
             </div>
             <div>
@@ -276,7 +279,7 @@ export function StudentAuthForm() {
                 minLength={10}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-ink"
+                className={inputCls}
               />
             </div>
           </>

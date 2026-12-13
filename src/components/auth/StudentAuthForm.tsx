@@ -102,8 +102,7 @@ export function StudentAuthForm() {
             ? `Enlisted as ${data.studentId}. Entering Student Portal...`
             : 'Account created! Entering Student Portal...'
         );
-        router.push('/student');
-        router.refresh();
+        window.location.assign('/student');
         return;
       }
       setInfo(
@@ -111,8 +110,7 @@ export function StudentAuthForm() {
           ? `Welcome back, ${data.name}. Entering Student Portal...`
           : 'Authenticated! Entering Student Portal...'
       );
-      router.push('/student');
-      router.refresh();
+      window.location.assign('/student');
     } catch {
       setError('Network error while contacting bunker auth');
     } finally {

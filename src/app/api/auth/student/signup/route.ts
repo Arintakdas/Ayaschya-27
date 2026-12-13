@@ -1,12 +1,11 @@
-import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { csvDb } from '@/lib/db';
 import { Role } from '@/lib/types';
 import { hashPassword } from '@/lib/security/password';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
+import { createPortalSession } from '@/lib/security/session';
 import { studentSignupSchema } from '@/lib/security/validation';
 import { recordAuditEvent } from '@/lib/security/audit';
-import { sendVerificationEmail } from '@/lib/email';
 
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
@@ -37,7 +36,6 @@ export async function POST(request: Request) {
   }
 
   const passwordHash = await hashPassword(parsed.data.password);
-  const emailVerifyToken = crypto.randomBytes(24).toString('hex');
 
   const user = await csvDb.users.create({
     email,
@@ -48,8 +46,8 @@ export async function POST(request: Request) {
     year: parsed.data.year,
     role: Role.STUDENT,
     passwordHash,
-    emailVerified: null,
-    emailVerifyToken,
+    emailVerified: new Date().toISOString(),
+    emailVerifyToken: null,
     totpSecret: null,
     totpEnabled: false,
     dpdpConsentAt: new Date().toISOString(),
@@ -57,9 +55,11 @@ export async function POST(request: Request) {
     deletedAt: null,
   });
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
-  const verifyUrl = `${baseUrl}/api/auth/student/verify?token=${emailVerifyToken}`;
-  await sendVerificationEmail(user.email, user.name, verifyUrl).catch(() => {});
+  const { csrfToken } = await createPortalSession({
+    userId: user.id,
+    role: Role.STUDENT,
+    userAgent: request.headers.get('user-agent') || undefined,
+  });
 
   await recordAuditEvent({
     actorId: user.id,
@@ -73,8 +73,8 @@ export async function POST(request: Request) {
   return NextResponse.json(
     {
       ok: true,
-      message: 'Account created! Please verify your email using the link sent to your inbox before logging in.',
-      ...(process.env.NODE_ENV !== 'production' ? { verifyUrl } : {}),
+      csrfToken,
+      message: 'Account created! Entering Student Portal...',
     },
     { status: 201 }
   );

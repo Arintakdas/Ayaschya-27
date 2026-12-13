@@ -94,9 +94,8 @@ export function StudentAuthForm() {
         return;
       }
       if (mode === 'signup') {
-        setInfo(data.message || 'Account created! Verify your email before signing in.');
-        if (data.verifyUrl) setVerifyLink(data.verifyUrl);
-        setMode('login');
+        router.push('/student');
+        router.refresh();
         return;
       }
       router.push('/student');

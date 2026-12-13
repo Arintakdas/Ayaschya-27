@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { csvDb } from '@/lib/db';
-import { Role } from '@/lib/types';
+import { PaymentStatus, Role } from '@/lib/types';
 import { getPortalSession } from '@/lib/security/session';
 import { getSiteSettings } from '@/lib/site-data';
 import { AdminPortalClient, type AdminStudentRow } from '@/components/portals/AdminPortalClient';
@@ -37,26 +37,37 @@ export default async function AdminPortalPage() {
     const chosenGames = regs.map((r) => {
       const g = gameById.get(r.gameId);
       return {
+        gameId: r.gameId,
         name: g?.name || 'Event',
         pricePaise: g?.entryFeePaise ?? r.amountPaise,
         ticketCode: r.ticketCode,
+        paymentStatus: r.paymentStatus,
       };
     });
     const totalPaise = chosenGames.reduce((sum, g) => sum + g.pricePaise, 0);
-    const emailLog = emailLogs.find((e) => e.to === s.email && e.template === 'PAYMENT_CONFIRMATION') ?? null;
+    const paidFromRegsPaise = chosenGames
+      .filter((g) => g.paymentStatus === PaymentStatus.PAID || g.paymentStatus === PaymentStatus.FREE)
+      .reduce((sum, g) => sum + g.pricePaise, 0);
+    const paidTotalPaise =
+      paidFromRegsPaise > 0 ? paidFromRegsPaise : pay?.status === 'PAID' ? pay.amountPaise : 0;
+
+    const emailLog =
+      emailLogs.find((e) => e.to === s.email && e.template === 'PAYMENT_CONFIRMATION') ?? null;
 
     return {
       id: s.id,
       name: s.name,
       email: s.email,
       phone: s.phone || '',
+      college: s.college || '',
       department: s.department || '',
       year: s.year || '',
       status: pay?.status === 'PAID' ? 'PAID' : regs.length > 0 ? 'PENDING' : 'INTERESTED',
       method: pay?.method || null,
       receiptNo: pay?.receiptNo || null,
       reference: pay?.reference || null,
-      totalPaise: pay?.status === 'PAID' ? pay.amountPaise : totalPaise,
+      totalPaise: pay?.status === 'PAID' ? Math.max(pay.amountPaise, totalPaise) : totalPaise,
+      paidTotalPaise,
       games: chosenGames,
       emailStatus: emailLog?.status || null,
     };

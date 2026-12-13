@@ -3,13 +3,17 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  Banknote,
   CheckCircle2,
   Download,
+  Gamepad2,
   LogOut,
   Mail,
+  Plus,
   QrCode,
   Search,
   Settings,
+  X,
 } from 'lucide-react';
 
 interface AdminGame {
@@ -35,6 +39,7 @@ export interface AdminStudentRow {
   name: string;
   email: string;
   phone: string;
+  college: string;
   department: string;
   year: string;
   status: 'INTERESTED' | 'PENDING' | 'PAID';
@@ -42,7 +47,14 @@ export interface AdminStudentRow {
   receiptNo: string | null;
   reference: string | null;
   totalPaise: number;
-  games: Array<{ name: string; pricePaise: number; ticketCode: string }>;
+  paidTotalPaise: number;
+  games: Array<{
+    gameId: string;
+    name: string;
+    pricePaise: number;
+    ticketCode: string;
+    paymentStatus: string;
+  }>;
   emailStatus: string | null;
 }
 
@@ -63,6 +75,17 @@ interface AdminPortalClientProps {
   totalRegistrations: number;
 }
 
+interface AddGamesReceipt {
+  receiptNo: string;
+  method: 'CASH' | 'ONLINE';
+  reference: string | null;
+  addedPaise: number;
+  totalPaidPaise: number;
+  addedGames: Array<{ gameId: string; name: string; pricePaise: number; ticketCode: string }>;
+  emailStatus: string;
+  studentEmail: string;
+}
+
 type PaymentFilter = 'ALL' | 'PENDING' | 'PAID_CASH' | 'PAID_ONLINE';
 
 export function AdminPortalClient({
@@ -81,6 +104,14 @@ export function AdminPortalClient({
   const [showOnlineConfirm, setShowOnlineConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+
+  // Add More Games under selected student
+  const [showAddGames, setShowAddGames] = useState(false);
+  const [addGameIds, setAddGameIds] = useState<string[]>([]);
+  const [addPayMethod, setAddPayMethod] = useState<'CASH' | 'ONLINE'>('CASH');
+  const [addPayRef, setAddPayRef] = useState('');
+  const [addGamesError, setAddGamesError] = useState('');
+  const [addGamesReceipt, setAddGamesReceipt] = useState<AddGamesReceipt | null>(null);
 
   const [ticketCode, setTicketCode] = useState('');
   const [checkinMsg, setCheckinMsg] = useState('');
@@ -105,13 +136,95 @@ export function AdminPortalClient({
       return (
         s.name.toLowerCase().includes(q) ||
         s.email.toLowerCase().includes(q) ||
-        s.phone.toLowerCase().includes(q)
+        s.phone.toLowerCase().includes(q) ||
+        s.college.toLowerCase().includes(q) ||
+        s.games.some((g) => g.name.toLowerCase().includes(q))
       );
     });
   }, [students, search, filter]);
 
   const activeStudent =
     students.find((s) => s.id === selectedStudentId) || filteredStudents[0] || null;
+
+  const availableGamesForStudent = useMemo(() => {
+    if (!activeStudent) return [];
+    const registeredIds = new Set(activeStudent.games.map((g) => g.gameId));
+    return games.filter((g) => g.active && !registeredIds.has(g.id));
+  }, [activeStudent, games]);
+
+  const selectedAddGames = useMemo(
+    () => availableGamesForStudent.filter((g) => addGameIds.includes(g.id)),
+    [availableGamesForStudent, addGameIds]
+  );
+
+  const addGamesSubtotalPaise = useMemo(
+    () => selectedAddGames.reduce((sum, g) => sum + g.entryFeePaise, 0),
+    [selectedAddGames]
+  );
+
+  function selectStudent(id: string, openAddPanel = false) {
+    setSelectedStudentId(id);
+    setShowOnlineConfirm(false);
+    setShowAddGames(openAddPanel);
+    setAddGameIds([]);
+    setAddPayRef('');
+    setAddGamesError('');
+    setAddGamesReceipt(null);
+  }
+
+  function toggleAddGame(gameId: string) {
+    setAddGameIds((prev) =>
+      prev.includes(gameId) ? prev.filter((id) => id !== gameId) : [...prev, gameId]
+    );
+  }
+
+  async function handleConfirmAddGames(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeStudent || busy || addGameIds.length === 0) return;
+
+    setBusy(true);
+    setAddGamesError('');
+    setAddGamesReceipt(null);
+    setStatusMsg('');
+    try {
+      const res = await fetch('/api/admin/students/add-games', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+        body: JSON.stringify({
+          studentId: activeStudent.id,
+          gameIds: addGameIds,
+          method: addPayMethod,
+          reference: addPayRef.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAddGamesError(data.error || 'Failed to register additional games');
+        return;
+      }
+
+      setAddGamesReceipt({
+        receiptNo: data.receiptNo,
+        method: data.method,
+        reference: data.reference,
+        addedPaise: data.addedPaise,
+        totalPaidPaise: data.totalPaidPaise,
+        addedGames: data.addedGames,
+        emailStatus: data.emailStatus,
+        studentEmail: data.studentEmail,
+      });
+      setAddGameIds([]);
+      setAddPayRef('');
+      setStatusMsg(
+        `Registration successful for ${activeStudent.name} (${data.receiptNo}). Confirmation mail: ${data.emailStatus}.`
+      );
+      router.refresh();
+    } catch {
+      setAddGamesError('Network error while adding games');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function confirmPayment(method: 'CASH' | 'ONLINE') {
     if (!activeStudent || busy) return;
@@ -162,7 +275,19 @@ export function AdminPortalClient({
   }
 
   function exportFilteredCsv() {
-    const headers = ['Name', 'Email', 'Phone', 'Department', 'Year', 'Status', 'Method', 'TotalINR', 'Receipt'];
+    const headers = [
+      'Name',
+      'Email',
+      'Phone',
+      'College',
+      'Department',
+      'Year',
+      'Games',
+      'Status',
+      'Method',
+      'PaidINR',
+      'Receipt',
+    ];
     const lines = [
       headers.join(','),
       ...filteredStudents.map((s) =>
@@ -170,11 +295,13 @@ export function AdminPortalClient({
           s.name,
           s.email,
           s.phone,
+          s.college,
           s.department,
           s.year,
+          s.games.map((g) => g.name).join(' | '),
           s.status,
           s.method || '',
-          (s.totalPaise / 100).toFixed(2),
+          (s.paidTotalPaise / 100).toFixed(2),
           s.receiptNo || '',
         ]
           .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
@@ -293,7 +420,7 @@ export function AdminPortalClient({
         </div>
       )}
 
-      {/* Students Table + Payment Desk */}
+      {/* Students Table + Payment & Add More Games Desk */}
       <div className="grid gap-6 lg:grid-cols-12">
         <section className="rounded-[14px] border border-border bg-card p-5 lg:col-span-7 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -301,8 +428,8 @@ export function AdminPortalClient({
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted" />
               <input
                 type="search"
-                aria-label="Search students by name, email, or phone"
-                placeholder="Search name, email, or phone..."
+                aria-label="Search students by name, email, phone, college, or game"
+                placeholder="Search student, email, college, or game..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full rounded border border-border bg-bg py-2 pl-9 pr-3 text-sm text-ink"
@@ -346,34 +473,52 @@ export function AdminPortalClient({
             <table className="w-full text-left text-xs">
               <thead className="border-b border-border font-mono uppercase text-muted">
                 <tr>
-                  <th className="py-2 pr-3">Name</th>
-                  <th className="py-2 pr-3">Contact</th>
-                  <th className="py-2 pr-3">Dept / Yr</th>
+                  <th className="py-2 pr-3">Student Info</th>
+                  <th className="py-2 pr-3">Registered Games</th>
                   <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 text-right">Total</th>
+                  <th className="py-2 pr-3 text-right">Paid</th>
+                  <th className="py-2 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filteredStudents.map((s) => (
                   <tr
                     key={s.id}
-                    onClick={() => {
-                      setSelectedStudentId(s.id);
-                      setShowOnlineConfirm(false);
-                    }}
+                    onClick={() => selectStudent(s.id)}
                     className={`cursor-pointer transition-colors hover:bg-bg/70 ${
                       activeStudent?.id === s.id ? 'bg-bg/90' : ''
                     }`}
                   >
-                    <td className="py-2.5 pr-3 font-medium text-ink">{s.name}</td>
-                    <td className="py-2.5 pr-3 text-muted">
-                      <div>{s.email}</div>
-                      <div className="font-mono text-[11px]">{s.phone}</div>
+                    <td className="py-2.5 pr-3 align-top">
+                      <div className="font-medium text-ink">{s.name}</div>
+                      <div className="text-[11px] text-muted">{s.email}</div>
+                      <div className="font-mono text-[11px] text-muted">{s.phone}</div>
+                      <div className="text-[11px] text-silver-green">
+                        {s.college ? `${s.college} • ` : ''}
+                        {s.department} / {s.year}
+                      </div>
                     </td>
-                    <td className="py-2.5 pr-3 text-muted">
-                      {s.department} / {s.year}
+                    <td className="py-2.5 pr-3 align-top">
+                      {s.games.length === 0 ? (
+                        <span className="text-[11px] text-muted">None</span>
+                      ) : (
+                        <div className="flex flex-wrap gap-1 max-w-[220px]">
+                          {s.games.map((g) => (
+                            <span
+                              key={g.ticketCode}
+                              className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                                g.paymentStatus === 'PAID' || g.paymentStatus === 'FREE'
+                                  ? 'border border-glow/30 bg-glow/10 text-glow'
+                                  : 'border border-border bg-bg text-silver-green'
+                              }`}
+                            >
+                              {g.name}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </td>
-                    <td className="py-2.5 pr-3 font-mono">
+                    <td className="py-2.5 pr-3 align-top font-mono">
                       <span
                         className={`rounded px-2 py-0.5 text-[10px] ${
                           s.status === 'PAID'
@@ -384,8 +529,25 @@ export function AdminPortalClient({
                         {s.status === 'PAID' ? `PAID (${s.method})` : s.status}
                       </span>
                     </td>
-                    <td className="py-2.5 text-right font-mono font-bold text-ink">
-                      INR {(s.totalPaise / 100).toFixed(2)}
+                    <td className="py-2.5 pr-3 align-top text-right font-mono font-bold text-ink">
+                      <div className="text-glow">INR {(s.paidTotalPaise / 100).toFixed(2)}</div>
+                      {s.totalPaise > s.paidTotalPaise && (
+                        <div className="text-[10px] font-normal text-muted">
+                          of {(s.totalPaise / 100).toFixed(2)}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-2.5 align-top text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          selectStudent(s.id, true);
+                        }}
+                        className="inline-flex items-center gap-1 rounded border border-glow/50 bg-glow/10 px-2 py-1 font-mono text-[10px] font-bold uppercase text-glow hover:bg-glow hover:text-[#050A08]"
+                      >
+                        <Plus className="h-3 w-3" /> Add Games
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -401,29 +563,68 @@ export function AdminPortalClient({
           </div>
         </section>
 
-        {/* Student Detail & Payment Panel */}
+        {/* Student Detail, Add More Games & Payment Panel */}
         <section className="rounded-[14px] border border-border bg-card p-6 lg:col-span-5 space-y-5">
           {!activeStudent ? (
-            <p className="text-sm text-muted">Select a student from the table to view details and confirm payment.</p>
+            <p className="text-sm text-muted">
+              Select a student from the table to view details, add more games, and confirm payment.
+            </p>
           ) : (
             <>
-              <div className="border-b border-border pb-3">
-                <p className="font-mono text-[11px] uppercase text-glow">STUDENT DETAIL</p>
-                <h2 className="font-sans text-xl font-bold text-ink">{activeStudent.name}</h2>
-                <p className="font-mono text-xs text-muted">
-                  {activeStudent.email} &bull; {activeStudent.phone}
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+                <div>
+                  <p className="font-mono text-[11px] uppercase text-glow">STUDENT DETAIL</p>
+                  <h2 className="font-sans text-xl font-bold text-ink">{activeStudent.name}</h2>
+                  <p className="font-mono text-xs text-muted">
+                    {activeStudent.email} &bull; {activeStudent.phone}
+                  </p>
+                  <p className="text-xs text-silver-green">
+                    {activeStudent.college ? `${activeStudent.college} • ` : ''}
+                    {activeStudent.department} &bull; {activeStudent.year}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAddGames((v) => !v);
+                    setAddGamesError('');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-glow bg-glow/15 px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-glow hover:bg-glow hover:text-[#050A08]"
+                >
+                  {showAddGames ? (
+                    <>
+                      <X className="h-3.5 w-3.5" /> Close Add Games
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-3.5 w-3.5" /> Add More Games
+                    </>
+                  )}
+                </button>
               </div>
 
               <div>
-                <h3 className="mb-2 font-mono text-xs uppercase text-muted">Selected Games</h3>
+                <h3 className="mb-2 font-mono text-xs uppercase text-muted">
+                  Registered Games ({activeStudent.games.length})
+                </h3>
                 {activeStudent.games.length === 0 ? (
-                  <p className="text-xs text-muted">No games selected yet.</p>
+                  <p className="text-xs text-muted">No games registered yet.</p>
                 ) : (
                   <ul className="space-y-1.5 text-xs">
                     {activeStudent.games.map((g) => (
-                      <li key={g.ticketCode} className="flex justify-between">
-                        <span className="text-ink">{g.name}</span>
+                      <li key={g.ticketCode} className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-ink">{g.name}</span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 font-mono text-[9px] uppercase ${
+                              g.paymentStatus === 'PAID' || g.paymentStatus === 'FREE'
+                                ? 'bg-glow/15 text-glow'
+                                : 'border border-border text-muted'
+                            }`}
+                          >
+                            {g.paymentStatus}
+                          </span>
+                        </div>
                         <span className="font-mono text-silver-green">
                           INR {(g.pricePaise / 100).toFixed(2)}
                         </span>
@@ -431,11 +632,205 @@ export function AdminPortalClient({
                     ))}
                   </ul>
                 )}
-                <div className="mt-3 flex justify-between border-t border-border pt-3 font-mono text-sm font-bold">
-                  <span className="text-muted">TOTAL</span>
-                  <span className="text-glow">INR {(activeStudent.totalPaise / 100).toFixed(2)}</span>
+                <div className="mt-3 space-y-1 border-t border-border pt-3 font-mono text-sm font-bold">
+                  <div className="flex justify-between">
+                    <span className="text-muted">TOTAL AMOUNT PAID</span>
+                    <span className="text-glow">
+                      INR {(activeStudent.paidTotalPaise / 100).toFixed(2)}
+                    </span>
+                  </div>
+                  {activeStudent.totalPaise > activeStudent.paidTotalPaise && (
+                    <div className="flex justify-between text-xs font-normal text-silver-green">
+                      <span>Pending Unpaid Games</span>
+                      <span>
+                        INR {((activeStudent.totalPaise - activeStudent.paidTotalPaise) / 100).toFixed(2)}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
+
+              {/* Add More Games + Cash / QR Payment + Registration Successful + Mail Sent */}
+              {(showAddGames || addGamesReceipt) && (
+                <div className="space-y-4 rounded-lg border border-glow/40 bg-bg/90 p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Gamepad2 className="h-4 w-4 text-glow" />
+                      <h3 className="font-mono text-xs font-bold uppercase text-glow">
+                        Add More Games Under {activeStudent.name}
+                      </h3>
+                    </div>
+                  </div>
+
+                  {addGamesReceipt && (
+                    <div
+                      role="status"
+                      className="space-y-2 rounded-lg border border-glow bg-glow/10 p-3 font-mono text-xs"
+                    >
+                      <div className="flex items-center gap-2 font-bold text-glow">
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Registration Successful!</span>
+                      </div>
+                      <p className="text-ink">
+                        Receipt: <strong>{addGamesReceipt.receiptNo}</strong> &bull; Method:{' '}
+                        <strong>
+                          {addGamesReceipt.method === 'ONLINE' ? 'QR / ONLINE' : 'CASH'}
+                        </strong>
+                        {addGamesReceipt.reference ? ` (${addGamesReceipt.reference})` : ''}
+                      </p>
+                      <ul className="space-y-1 text-[11px] text-silver-green">
+                        {addGamesReceipt.addedGames.map((ag) => (
+                          <li key={ag.ticketCode}>
+                            + {ag.name} — INR {(ag.pricePaise / 100).toFixed(2)} (Pass: {ag.ticketCode})
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-ink">
+                        Paid Now: <strong>INR {(addGamesReceipt.addedPaise / 100).toFixed(2)}</strong>{' '}
+                        &bull; Total Paid:{' '}
+                        <strong className="text-glow">
+                          INR {(addGamesReceipt.totalPaidPaise / 100).toFixed(2)}
+                        </strong>
+                      </p>
+                      <div className="flex items-center gap-1.5 border-t border-glow/25 pt-2 text-glow">
+                        <Mail className="h-3.5 w-3.5" />
+                        <span>
+                          Confirmation mail sent to <strong>{addGamesReceipt.studentEmail}</strong> (
+                          {addGamesReceipt.emailStatus})
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {showAddGames && (
+                    <form onSubmit={handleConfirmAddGames} className="space-y-4">
+                      {addGamesError && (
+                        <div className="rounded border border-red-500/50 bg-red-950/40 p-2 font-mono text-[11px] text-red-200">
+                          {addGamesError}
+                        </div>
+                      )}
+
+                      {availableGamesForStudent.length === 0 ? (
+                        <p className="font-mono text-xs text-muted">
+                          This student is already registered for all active games.
+                        </p>
+                      ) : (
+                        <>
+                          <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                            {availableGamesForStudent.map((g) => {
+                              const checked = addGameIds.includes(g.id);
+                              return (
+                                <label
+                                  key={g.id}
+                                  className={`flex cursor-pointer items-center justify-between rounded border px-3 py-2 text-xs transition-colors ${
+                                    checked
+                                      ? 'border-glow bg-glow/15 text-ink'
+                                      : 'border-border bg-card text-silver-green hover:border-glow/50'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={() => toggleAddGame(g.id)}
+                                      className="accent-[#22F08C]"
+                                    />
+                                    <span className="font-medium">{g.name}</span>
+                                  </div>
+                                  <span className="font-mono text-glow">
+                                    INR {(g.entryFeePaise / 100).toFixed(2)}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+
+                          <div className="flex items-center justify-between border-t border-border pt-2 font-mono text-xs">
+                            <span className="text-muted">
+                              Selected ({selectedAddGames.length}) Payable:
+                            </span>
+                            <span className="text-sm font-bold text-glow">
+                              INR {(addGamesSubtotalPaise / 100).toFixed(2)}
+                            </span>
+                          </div>
+
+                          {/* Payment Method Choice: Cash or QR */}
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setAddPayMethod('CASH')}
+                              className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 font-mono text-xs font-bold uppercase ${
+                                addPayMethod === 'CASH'
+                                  ? 'border-glow bg-glow text-[#050A08]'
+                                  : 'border-border bg-card text-muted hover:text-ink'
+                              }`}
+                            >
+                              <Banknote className="h-3.5 w-3.5" /> Pay by Cash
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAddPayMethod('ONLINE')}
+                              className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 font-mono text-xs font-bold uppercase ${
+                                addPayMethod === 'ONLINE'
+                                  ? 'border-glow bg-glow text-[#050A08]'
+                                  : 'border-border bg-card text-muted hover:text-ink'
+                              }`}
+                            >
+                              <QrCode className="h-3.5 w-3.5" /> Pay by QR
+                            </button>
+                          </div>
+
+                          {addPayMethod === 'ONLINE' && (
+                            <div className="flex items-center gap-3 rounded border border-border bg-card p-3">
+                              <img
+                                src={`/payment-qr.png?v=${qrVersion}`}
+                                alt="Pay via QR"
+                                width={86}
+                                height={86}
+                                className="rounded border border-border bg-white p-1"
+                              />
+                              <div className="font-mono text-xs">
+                                <p className="text-[10px] uppercase text-muted">SCAN QR TO PAY</p>
+                                <p className="text-base font-bold text-glow">
+                                  INR {(addGamesSubtotalPaise / 100).toFixed(2)}
+                                </p>
+                              </div>
+                            </div>
+                          )}
+
+                          <div>
+                            <label
+                              htmlFor="add-pay-ref"
+                              className="mb-1 block font-mono text-[10px] uppercase text-muted"
+                            >
+                              {addPayMethod === 'ONLINE'
+                                ? 'QR / UTR Reference (Optional)'
+                                : 'Cash Slip / Note (Optional)'}
+                            </label>
+                            <input
+                              id="add-pay-ref"
+                              value={addPayRef}
+                              onChange={(e) => setAddPayRef(e.target.value)}
+                              placeholder={addPayMethod === 'ONLINE' ? 'UTR #...' : 'Cash desk note...'}
+                              className="w-full rounded border border-border bg-card px-3 py-1.5 text-xs text-ink"
+                            />
+                          </div>
+
+                          <button
+                            type="submit"
+                            disabled={busy || addGameIds.length === 0}
+                            className="w-full rounded-lg bg-glow py-2.5 font-mono text-xs font-bold uppercase text-[#050A08] disabled:opacity-50"
+                          >
+                            {busy
+                              ? 'Processing...'
+                              : `Confirm ${addPayMethod === 'ONLINE' ? 'QR' : 'Cash'} & Register (INR ${(addGamesSubtotalPaise / 100).toFixed(2)})`}
+                          </button>
+                        </>
+                      )}
+                    </form>
+                  )}
+                </div>
+              )}
 
               {activeStudent.status === 'PAID' ? (
                 <div className="space-y-3 rounded border border-glow/40 bg-bg p-4 font-mono text-xs">

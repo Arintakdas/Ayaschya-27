@@ -656,6 +656,57 @@ export const csvDb = {
         return { rows: next, result: updated };
       });
     },
+    async recordAdditionalPaid(params: {
+      studentId: string;
+      totalPaidPaise: number;
+      method: PaymentMethod;
+      confirmedBy: string;
+      reference: string | null;
+      receiptNo: string;
+      idempotencyKey: string;
+    }): Promise<PaymentRecord> {
+      const now = new Date().toISOString();
+      return mutateCsvTable<PaymentRecord>('payments', CSV_HEADERS.payments, (rows) => {
+        const idx = rows.findIndex((r) => r.studentId === params.studentId);
+        if (idx >= 0) {
+          const existing = mapPayment(rows[idx]);
+          const updated: PaymentRecord = {
+            ...existing,
+            amountPaise: params.totalPaidPaise,
+            method: params.method,
+            status: 'PAID',
+            confirmedBy: params.confirmedBy,
+            confirmedAt: now,
+            reference: params.reference || existing.reference,
+            receiptNo: params.receiptNo,
+            idempotencyKey: params.idempotencyKey,
+            updatedAt: now,
+          };
+          const next: Array<Record<string, unknown>> = [...rows];
+          next[idx] = updated as unknown as Record<string, unknown>;
+          return { rows: next, result: updated };
+        }
+
+        const created: PaymentRecord = {
+          id: generateId('pay'),
+          studentId: params.studentId,
+          amountPaise: params.totalPaidPaise,
+          method: params.method,
+          status: 'PAID',
+          confirmedBy: params.confirmedBy,
+          confirmedAt: now,
+          reference: params.reference,
+          receiptNo: params.receiptNo,
+          idempotencyKey: params.idempotencyKey,
+          createdAt: now,
+          updatedAt: now,
+        };
+        return {
+          rows: [...rows, created as unknown as Record<string, unknown>],
+          result: created,
+        };
+      });
+    },
   },
 
   emailLogs: {

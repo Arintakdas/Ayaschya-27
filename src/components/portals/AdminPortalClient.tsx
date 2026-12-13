@@ -102,6 +102,75 @@ function formatInr(paise: number) {
   return Number.isInteger(rupees) ? `₹${rupees}` : `₹${rupees.toFixed(2)}`;
 }
 
+const UPI_ID = 'bapanmahata65-2@okhdfcbank';
+const UPI_PAYEE_NAME = 'Bapan Mahata';
+const UPI_AID = 'uGICAgMCahuz8WQ';
+
+function buildUpiPayUrl(amountPaise: number, note: string): string {
+  const rupees = (amountPaise / 100).toFixed(2);
+  return `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_PAYEE_NAME)}&aid=${encodeURIComponent(UPI_AID)}&am=${rupees}&cu=INR&tn=${encodeURIComponent(note)}`;
+}
+
+function PaymentQrPanel({
+  amountPaise,
+  note,
+  qrVersion,
+}: {
+  amountPaise: number;
+  note: string;
+  qrVersion: number;
+}) {
+  const [useAutoAmount, setUseAutoAmount] = useState(false);
+  const [autoQrDataUrl, setAutoQrDataUrl] = useState('');
+
+  useEffect(() => {
+    if (!useAutoAmount || amountPaise <= 0) {
+      setAutoQrDataUrl('');
+      return;
+    }
+    QRCode.toDataURL(buildUpiPayUrl(amountPaise, note), {
+      width: 200,
+      margin: 2,
+      color: { dark: '#050A08', light: '#F2F7F4' },
+    })
+      .then(setAutoQrDataUrl)
+      .catch(() => setAutoQrDataUrl(''));
+  }, [useAutoAmount, amountPaise, note]);
+
+  const showingDynamic = useAutoAmount && amountPaise > 0 && Boolean(autoQrDataUrl);
+
+  return (
+    <div className="flex min-w-[200px] flex-col items-center justify-center gap-2 rounded-xl border border-[rgba(34,240,140,0.3)] bg-[#07110D] p-3 text-center">
+      {showingDynamic ? (
+        <img
+          src={autoQrDataUrl}
+          alt={`UPI QR for ${formatInr(amountPaise)}`}
+          className="h-44 w-44 rounded-lg bg-white p-1 object-contain"
+        />
+      ) : (
+        <img
+          src={`/payment-qr.png?v=${qrVersion}`}
+          alt={`Pay via UPI QR (${UPI_ID})`}
+          className="h-52 w-auto max-w-[180px] rounded-lg bg-white p-1 object-contain"
+        />
+      )}
+      <span className="font-mono text-[10px] font-bold text-[#22F08C]">
+        {amountPaise > 0 ? `SCAN TO PAY ${formatInr(amountPaise)}` : 'SELECT GAMES FOR ₹ TOTAL'}
+      </span>
+      <span className="font-mono text-[10px] text-[#98ABA2]">{UPI_ID}</span>
+      {amountPaise > 0 && (
+        <button
+          type="button"
+          onClick={() => setUseAutoAmount((prev) => !prev)}
+          className="rounded border border-[rgba(34,240,140,0.28)] px-2 py-0.5 font-mono text-[10px] text-[#C2D4CA] hover:border-[#22F08C] hover:text-[#22F08C]"
+        >
+          {showingDynamic ? 'Show GPay QR Card' : `Auto-Fill ${formatInr(amountPaise)} QR`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function AyaschyaHexLogo() {
   return (
     <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 shrink-0" aria-hidden="true">
@@ -135,14 +204,12 @@ export function AdminPortalClient({
   const [addGameIds, setAddGameIds] = useState<string[]>([]);
   const [addPayMethod, setAddPayMethod] = useState<'CASH' | 'ONLINE'>('CASH');
   const [addPayRef, setAddPayRef] = useState('');
-  const [dynamicQrDataUrl, setDynamicQrDataUrl] = useState('');
   const [addGamesError, setAddGamesError] = useState('');
   const [addGamesReceipt, setAddGamesReceipt] = useState<AddGamesReceipt | null>(null);
 
   // Pending student payment state
   const [pendingRef, setPendingRef] = useState('');
   const [pendingMethod, setPendingMethod] = useState<'CASH' | 'ONLINE'>('CASH');
-  const [pendingQrDataUrl, setPendingQrDataUrl] = useState('');
 
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
@@ -236,43 +303,6 @@ export function AdminPortalClient({
     [selectedAddGames]
   );
 
-  // Live scannable UPI QR code for Add More Games modal
-  useEffect(() => {
-    if (!modalStudent || addPayMethod !== 'ONLINE' || addGamesSubtotalPaise <= 0) {
-      setDynamicQrDataUrl('');
-      return;
-    }
-    const rupees = (addGamesSubtotalPaise / 100).toFixed(2);
-    const upiUrl = `upi://pay?pa=ayaschya27@gcetts&pn=Ayaschya%2027&am=${rupees}&cu=INR&tn=${encodeURIComponent(
-      `${modalStudent.name} Games`
-    )}`;
-    QRCode.toDataURL(upiUrl, {
-      width: 180,
-      margin: 2,
-      color: { dark: '#050A08', light: '#F2F7F4' },
-    })
-      .then(setDynamicQrDataUrl)
-      .catch(() => setDynamicQrDataUrl(''));
-  }, [modalStudent, addPayMethod, addGamesSubtotalPaise]);
-
-  // Live scannable UPI QR code for Pending Payment modal
-  useEffect(() => {
-    if (!pendingPayStudent || pendingMethod !== 'ONLINE' || pendingPayStudent.totalPaise <= 0) {
-      setPendingQrDataUrl('');
-      return;
-    }
-    const rupees = (pendingPayStudent.totalPaise / 100).toFixed(2);
-    const upiUrl = `upi://pay?pa=ayaschya27@gcetts&pn=Ayaschya%2027&am=${rupees}&cu=INR&tn=${encodeURIComponent(
-      `${pendingPayStudent.name} Fest`
-    )}`;
-    QRCode.toDataURL(upiUrl, {
-      width: 180,
-      margin: 2,
-      color: { dark: '#050A08', light: '#F2F7F4' },
-    })
-      .then(setPendingQrDataUrl)
-      .catch(() => setPendingQrDataUrl(''));
-  }, [pendingPayStudent, pendingMethod]);
 
   function openAddGamesModal(studentId: string) {
     setModalStudentId(studentId);
@@ -1249,29 +1279,11 @@ export function AdminPortalClient({
                   </div>
 
                   {addPayMethod === 'ONLINE' && (
-                    <div className="flex min-w-[180px] flex-col items-center justify-center gap-2 rounded-xl border border-[rgba(34,240,140,0.3)] bg-[#07110D] p-3">
-                      {addGamesSubtotalPaise > 0 && dynamicQrDataUrl ? (
-                        <>
-                          <img
-                            src={dynamicQrDataUrl}
-                            alt={`UPI QR for ${formatInr(addGamesSubtotalPaise)}`}
-                            className="h-36 w-36 rounded-lg"
-                          />
-                          <span className="font-mono text-[10px] text-[#22F08C]">
-                            SCAN TO PAY {formatInr(addGamesSubtotalPaise)}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <img
-                            src={`/payment-qr.png?v=${qrVersion}`}
-                            alt="Desk Payment QR"
-                            className="h-36 w-36 rounded-lg bg-white p-1"
-                          />
-                          <span className="font-mono text-[10px] text-[#98ABA2]">Select games for ₹ total</span>
-                        </>
-                      )}
-                    </div>
+                    <PaymentQrPanel
+                      amountPaise={addGamesSubtotalPaise}
+                      note={`${modalStudent.name} Games`}
+                      qrVersion={qrVersion}
+                    />
                   )}
                 </div>
 
@@ -1390,16 +1402,11 @@ export function AdminPortalClient({
               </div>
 
               {pendingMethod === 'ONLINE' && (
-                <div className="flex flex-col items-center gap-2 rounded-xl border border-[rgba(34,240,140,0.25)] bg-[#050A08] p-4">
-                  <img
-                    src={pendingQrDataUrl || `/payment-qr.png?v=${qrVersion}`}
-                    alt="QR Payment"
-                    className="h-40 w-40 rounded-lg bg-white p-1"
-                  />
-                  <span className="font-mono text-xs text-[#22F08C]">
-                    Scan QR to Pay {formatInr(pendingPayStudent.totalPaise)}
-                  </span>
-                </div>
+                <PaymentQrPanel
+                  amountPaise={pendingPayStudent.totalPaise}
+                  note={`${pendingPayStudent.name} Fest`}
+                  qrVersion={qrVersion}
+                />
               )}
 
               <input

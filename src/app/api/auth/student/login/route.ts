@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { csvDb } from '@/lib/db';
 import { isGoogleSheetsConfigured } from '@/lib/sheets-db';
 import { Role } from '@/lib/types';
@@ -46,17 +46,19 @@ export async function POST(request: Request) {
     userAgent: request.headers.get('user-agent') || undefined,
   });
 
-  await Promise.all([
-    syncStudentSummarySheet(user.id).catch(() => {}),
-    recordAuditEvent({
-      actorId: user.id,
-      actorRole: Role.STUDENT,
-      action: 'STUDENT_LOGIN',
-      targetType: 'User',
-      targetId: user.id,
-      details: {},
-    }).catch(() => {}),
-  ]);
+  after(async () => {
+    await Promise.all([
+      syncStudentSummarySheet(user.id).catch(() => {}),
+      recordAuditEvent({
+        actorId: user.id,
+        actorRole: Role.STUDENT,
+        action: 'STUDENT_LOGIN',
+        targetType: 'User',
+        targetId: user.id,
+        details: {},
+      }).catch(() => {}),
+    ]);
+  });
 
   return NextResponse.json({
     ok: true,

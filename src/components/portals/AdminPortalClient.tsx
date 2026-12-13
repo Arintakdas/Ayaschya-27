@@ -187,10 +187,12 @@ export function AdminPortalClient({
       if (filter === 'PAID_ONLINE' && !(s.status === 'PAID' && s.method === 'ONLINE')) return false;
       if (!q) return true;
       return (
+        s.id.toLowerCase().includes(q) ||
         s.name.toLowerCase().includes(q) ||
         s.email.toLowerCase().includes(q) ||
         s.phone.toLowerCase().includes(q) ||
         s.college.toLowerCase().includes(q) ||
+        (s.receiptNo || '').toLowerCase().includes(q) ||
         s.games.some((g) => g.name.toLowerCase().includes(q))
       );
     });
@@ -645,7 +647,7 @@ export function AdminPortalClient({
                   <input
                     type="search"
                     aria-label="Search students"
-                    placeholder="Search student, email, college, game..."
+                    placeholder="Search Unique ID (AY27-...), name, email, game..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="w-64 rounded-lg border border-[rgba(34,240,140,0.22)] bg-[#050A08] py-2 pl-9 pr-3 text-xs text-[#F2F7F4] placeholder:text-[#98ABA2]/70 focus:border-[#22F08C] focus:outline-none"
@@ -700,7 +702,12 @@ export function AdminPortalClient({
                   {filteredStudents.map((s) => (
                     <tr key={s.id} className="transition-colors hover:bg-[#050A08]/60">
                       <td className="py-3.5 pr-4 align-top">
-                        <div className="font-sans text-sm font-bold text-[#F2F7F4]">{s.name}</div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-sans text-sm font-bold text-[#F2F7F4]">{s.name}</span>
+                          <span className="rounded border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-1.5 py-0.5 font-mono text-[10px] text-[#22F08C]">
+                            {s.id}
+                          </span>
+                        </div>
                         <div className="text-xs text-[#98ABA2]">{s.email}</div>
                         <div className="font-mono text-[11px] text-[#98ABA2]">{s.phone}</div>
                         {s.receiptNo && (
@@ -1315,6 +1322,24 @@ export function AdminPortalClient({
               </button>
             </div>
 
+            <div className="mb-4 rounded-xl border border-[rgba(34,240,140,0.2)] bg-[#050A08] p-3">
+              <p className="mb-2 font-mono text-[10px] uppercase tracking-wider text-[#98ABA2]">
+                Itemized Bill Summary ({pendingPayStudent.games.length} Games)
+              </p>
+              <div className="max-h-36 space-y-1.5 overflow-y-auto pr-1 text-xs">
+                {pendingPayStudent.games.map((g) => (
+                  <div key={g.gameId} className="flex items-center justify-between text-[#F2F7F4]">
+                    <span>{g.name}</span>
+                    <span className="font-mono text-[#22F08C]">{formatInr(g.pricePaise)}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-2 flex items-center justify-between border-t border-[rgba(34,240,140,0.16)] pt-2 font-mono text-xs font-bold">
+                <span className="text-[#98ABA2]">TOTAL</span>
+                <span className="text-[#22F08C]">{formatInr(pendingPayStudent.totalPaise)}</span>
+              </div>
+            </div>
+
             <form onSubmit={confirmPendingPayment} className="space-y-4">
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -1368,7 +1393,7 @@ export function AdminPortalClient({
               >
                 {busy
                   ? 'Confirming...'
-                  : `Confirm ${pendingMethod === 'ONLINE' ? 'QR' : 'Cash'} Paid & Send Mail`}
+                  : `Done — Confirm ${pendingMethod === 'ONLINE' ? 'QR' : 'Cash'} Paid`}
               </button>
             </form>
           </div>

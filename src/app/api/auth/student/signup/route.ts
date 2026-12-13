@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { csvDb } from '@/lib/db';
 import { isGoogleSheetsConfigured } from '@/lib/sheets-db';
 import { Role } from '@/lib/types';
@@ -67,22 +67,24 @@ export async function POST(request: Request) {
     userAgent: request.headers.get('user-agent') || undefined,
   });
 
-  await Promise.all([
-    syncStudentSummarySheet(user.id).catch(() => {}),
-    sendRegistrationConfirmationEmail({
-      to: user.email,
-      name: user.name,
-      uniqueId: user.id,
-    }).catch(() => {}),
-    recordAuditEvent({
-      actorId: user.id,
-      actorRole: Role.STUDENT,
-      action: 'STUDENT_SIGNUP',
-      targetType: 'User',
-      targetId: user.id,
-      details: { college: parsed.data.college },
-    }).catch(() => {}),
-  ]);
+  after(async () => {
+    await Promise.all([
+      syncStudentSummarySheet(user.id).catch(() => {}),
+      sendRegistrationConfirmationEmail({
+        to: user.email,
+        name: user.name,
+        uniqueId: user.id,
+      }).catch(() => {}),
+      recordAuditEvent({
+        actorId: user.id,
+        actorRole: Role.STUDENT,
+        action: 'STUDENT_SIGNUP',
+        targetType: 'User',
+        targetId: user.id,
+        details: { college: parsed.data.college },
+      }).catch(() => {}),
+    ]);
+  });
 
   return NextResponse.json(
     {

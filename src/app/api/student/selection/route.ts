@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { csvDb } from '@/lib/db';
 import { PaymentStatus, Role } from '@/lib/types';
@@ -81,16 +81,20 @@ export async function POST(request: Request) {
   );
 
   const payment = await csvDb.payments.upsertPendingForStudent(session.userId, totalPaise);
-  await syncStudentSummarySheet(session.userId).catch(() => {});
 
-  await recordAuditEvent({
-    actorId: session.userId,
-    actorRole: Role.STUDENT,
-    action: 'STUDENT_GAMES_SAVED',
-    targetType: 'Payment',
-    targetId: payment.id,
-    details: { gameCount: selectedGames.length, totalPaise },
-  }).catch(() => {});
+  after(async () => {
+    await Promise.all([
+      syncStudentSummarySheet(session.userId).catch(() => {}),
+      recordAuditEvent({
+        actorId: session.userId,
+        actorRole: Role.STUDENT,
+        action: 'STUDENT_GAMES_SAVED',
+        targetType: 'Payment',
+        targetId: payment.id,
+        details: { gameCount: selectedGames.length, totalPaise },
+      }).catch(() => {}),
+    ]);
+  });
 
   return NextResponse.json({
     ok: true,

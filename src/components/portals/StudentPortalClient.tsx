@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import QRCode from 'qrcode';
-import { Camera, Check, Download, Lock, LogOut, QrCode, Trash2, User } from 'lucide-react';
+import { Camera, Check, Download, Lock, LogOut, Receipt, Trash2, User } from 'lucide-react';
 import { hybridEncryptMessage } from '@/lib/security/pq-crypto';
 
 interface GameOption {
@@ -66,7 +65,6 @@ export function StudentPortalClient({
   const [step, setStep] = useState<'choose' | 'summary'>(() =>
     registrations.length > 0 ? 'summary' : 'choose'
   );
-  const [qrDataUrl, setQrDataUrl] = useState('');
   const [msgSubject, setMsgSubject] = useState('');
   const [msgBody, setMsgBody] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -80,18 +78,6 @@ export function StudentPortalClient({
     : registrations.length > 0
       ? 'Pending payment'
       : 'Interested';
-
-  useEffect(() => {
-    if (!isPaid || registrations.length === 0) return;
-    const payload = JSON.stringify({
-      receiptNo: payment?.receiptNo || payment?.id,
-      studentId: user.id,
-      tickets: registrations.map((r) => r.ticketCode),
-    });
-    QRCode.toDataURL(payload, { width: 220, margin: 1 })
-      .then(setQrDataUrl)
-      .catch(() => {});
-  }, [isPaid, payment, registrations, user.id]);
 
   function toggleGame(gameId: string) {
     if (isPaid) return;
@@ -123,6 +109,9 @@ export function StudentPortalClient({
       }
       setFeedback('Selection saved. Status: Pending payment.');
       setStep('summary');
+      router.refresh();
+    } catch {
+      setFeedback('Connection interrupted while saving. Refreshing status...');
       router.refresh();
     } finally {
       setBusy(false);
@@ -459,24 +448,33 @@ export function StudentPortalClient({
           </div>
 
           <div className="rounded-[14px] border border-border bg-card p-6 lg:col-span-5 flex flex-col items-center justify-center text-center space-y-3">
-            <QrCode className="h-6 w-6 text-glow" />
-            <h3 className="font-sans text-lg font-bold text-ink">Event Entry Ticket</h3>
-            {isPaid && qrDataUrl ? (
-              <>
-                <img
-                  src={qrDataUrl}
-                  alt="Ayaschya 27 Entry QR Ticket"
-                  width={220}
-                  height={220}
-                  className="rounded-lg border border-glow/40 bg-white p-2"
-                />
-                <p className="font-mono text-xs text-glow">
-                  Receipt: {payment?.receiptNo} &bull; {payment?.method}
+            <Receipt className="h-6 w-6 text-glow" />
+            <h3 className="font-sans text-lg font-bold text-ink">
+              {isPaid ? 'Desk Bill Receipt' : 'Admin Desk Payment'}
+            </h3>
+            {isPaid ? (
+              <div className="w-full space-y-2 rounded-lg border border-glow/40 bg-bg p-4 text-left font-mono text-xs">
+                <div className="flex justify-between">
+                  <span className="text-muted">Receipt No</span>
+                  <span className="font-bold text-glow">{payment?.receiptNo}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted">Method</span>
+                  <span className="text-ink">{payment?.method}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted">Total Paid</span>
+                  <span className="font-bold text-glow">
+                    INR {((payment?.amountPaise ?? serverSummaryTotalPaise) / 100).toFixed(2)}
+                  </span>
+                </div>
+                <p className="pt-2 text-[11px] text-muted">
+                  Payment confirmed at the GCETTS Admin Desk. Show your Student ID or Receipt No at check-in.
                 </p>
-              </>
+              </div>
             ) : (
               <p className="text-xs text-muted">
-                Your QR ticket unlocks automatically as soon as an Admin confirms your Cash or Online payment.
+                Visit the GCETTS Admin Desk (in front of the help desk) to pay by Cash or scan the Admin&apos;s UPI QR code.
               </p>
             )}
           </div>

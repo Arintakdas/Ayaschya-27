@@ -2,6 +2,24 @@ import crypto from 'node:crypto';
 
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
+const STATIC_TABLES = new Set(['games', 'settings', 'organizers', 'gallery']);
+const readCache = new Map<string, { rows: Array<Record<string, string>>; expiresAt: number }>();
+const inflightReads = new Map<string, Promise<Array<Record<string, string>> | null>>();
+
+function getTableTtlMs(tableName: string): number {
+  return STATIC_TABLES.has(tableName) ? 30_000 : 3_000;
+}
+
+function toStringRows(rows: Array<Record<string, unknown>>): Array<Record<string, string>> {
+  return rows.map((r) => {
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(r)) {
+      out[k] = v === null || v === undefined ? '' : String(v);
+    }
+    return out;
+  });
+}
+
 function base64Url(input: Buffer | string): string {
   return Buffer.from(input)
     .toString('base64')
@@ -81,50 +99,77 @@ export async function readSheetTable(
   tableName: string,
   headers: string[]
 ): Promise<Array<Record<string, string>> | null> {
-  const webappUrl = cleanEnv(process.env.GOOGLE_SHEETS_WEBAPP_URL);
-  if (webappUrl) {
-    const res = await fetch(`${webappUrl}?table=${encodeURIComponent(tableName)}`, {
-      cache: 'no-store',
+  const cached = readCache.get(tableName);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.rows;
+  }
+
+  const inflight = inflightReads.get(tableName);
+  if (inflight) {
+    return inflight;
+  }
+
+  const loadPromise = (async (): Promise<Array<Record<string, string>> | null> => {
+    const webappUrl = cleanEnv(process.env.GOOGLE_SHEETS_WEBAPP_URL);
+    if (webappUrl) {
+      const res = await fetch(`${webappUrl}?table=${encodeURIComponent(tableName)}`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) return null;
+      const json = (await res.json()) as { rows?: Array<Record<string, string>> };
+      const rows = Array.isArray(json.rows) ? json.rows : [];
+      readCache.set(tableName, { rows, expiresAt: Date.now() + getTableTtlMs(tableName) });
+      return rows;
+    }
+
+    const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
+    if (!spreadsheetId || !process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) {
+      return null;
+    }
+
+    const token = await getGoogleAccessToken();
+    const range = encodeURIComponent(`${tableName}!A1:Z`);
+    const res = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      }
+    );
+
+    if (res.status === 400 || res.status === 404) {
+      readCache.set(tableName, { rows: [], expiresAt: Date.now() + getTableTtlMs(tableName) });
+      return [];
+    }
+    if (!res.ok) {
+      throw new Error(`Google Sheets read failed (${res.status})`);
+    }
+
+    const data = (await res.json()) as { values?: string[][] };
+    const values = data.values || [];
+    if (values.length <= 1) {
+      readCache.set(tableName, { rows: [], expiresAt: Date.now() + getTableTtlMs(tableName) });
+      return [];
+    }
+
+    const sheetHeaders = values[0].length > 0 ? values[0] : headers;
+    const rows = values.slice(1).map((row) => {
+      const obj: Record<string, string> = {};
+      for (let i = 0; i < sheetHeaders.length; i++) {
+        obj[sheetHeaders[i]] = row[i] ?? '';
+      }
+      return obj;
     });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { rows?: Array<Record<string, string>> };
-    return Array.isArray(json.rows) ? json.rows : [];
+    readCache.set(tableName, { rows, expiresAt: Date.now() + getTableTtlMs(tableName) });
+    return rows;
+  })();
+
+  inflightReads.set(tableName, loadPromise);
+  try {
+    return await loadPromise;
+  } finally {
+    inflightReads.delete(tableName);
   }
-
-  const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
-  if (!spreadsheetId || !process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) {
-    return null;
-  }
-
-  const token = await getGoogleAccessToken();
-  const range = encodeURIComponent(`${tableName}!A1:Z`);
-  const res = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}`,
-    {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store',
-    }
-  );
-
-  if (res.status === 400 || res.status === 404) {
-    return [];
-  }
-  if (!res.ok) {
-    throw new Error(`Google Sheets read failed (${res.status})`);
-  }
-
-  const data = (await res.json()) as { values?: string[][] };
-  const values = data.values || [];
-  if (values.length <= 1) return [];
-
-  const sheetHeaders = values[0].length > 0 ? values[0] : headers;
-  return values.slice(1).map((row) => {
-    const obj: Record<string, string> = {};
-    for (let i = 0; i < sheetHeaders.length; i++) {
-      obj[sheetHeaders[i]] = row[i] ?? '';
-    }
-    return obj;
-  });
 }
 
 export async function writeSheetTable(
@@ -158,6 +203,10 @@ export async function writeSheetTable(
         throw err;
       }
     }
+    readCache.set(tableName, {
+      rows: toStringRows(rows),
+      expiresAt: Date.now() + getTableTtlMs(tableName),
+    });
     return true;
   }
 
@@ -223,5 +272,9 @@ export async function writeSheetTable(
   if (!putRes.ok) {
     throw new Error(`Google Sheets write failed (${putRes.status}) for table ${tableName}`);
   }
+  readCache.set(tableName, {
+    rows: toStringRows(rows),
+    expiresAt: Date.now() + getTableTtlMs(tableName),
+  });
   return true;
 }

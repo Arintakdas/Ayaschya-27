@@ -120,7 +120,7 @@ export default async function HomePage() {
             <p className="max-w-2xl text-lg leading-relaxed text-[#C2D4CA]">
               The annual technical and gaming festival of{' '}
               <strong className="font-semibold text-[#F2F7F4]">{settings.college_name}</strong>,
-              hosted by the {settings.committee_name}. Nineteen competitions across coding,
+              hosted by the {settings.committee_name}. {mergedEvents.length} competitions across coding,
               quizzes, esports, and campus sports at 12 William Carey Road, Serampore.
             </p>
 
@@ -176,8 +176,8 @@ export default async function HomePage() {
         id="events"
         label="COMPETITION ROSTER"
         title="Games & Activities"
-        subtitle="Browse all nineteen competitions by category. Venue, match time, and prize breakdowns update live once published by the Games Wing."
-        coords="SECTOR 01 // 19 ARENAS"
+        subtitle={`Browse all ${mergedEvents.length} competitions by category. Venue, match time, and prize breakdowns update live once published by the Games Wing.`}
+        coords={`SECTOR 01 // ${mergedEvents.length} ARENAS`}
       >
         <Reveal>
           <EventsFilterGrid events={mergedEvents} />

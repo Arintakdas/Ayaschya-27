@@ -267,7 +267,7 @@ export function AdminPortalClient({
   const [qr2Data, setQr2Data] = useState(settings.payment_qr_2_data || '');
   const activeCustomQrSrc =
     activeQrSlot === '2'
-      ? qr2Data || `/payment-qr-2.png?v=${qrVersion}`
+      ? qr2Data || `/payment-qr.png?v=${qrVersion}`
       : qr1Data || `/payment-qr.png?v=${qrVersion}`;
 
   // KPI Overview calculations

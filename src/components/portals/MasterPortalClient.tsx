@@ -81,6 +81,11 @@ function formatInr(paise: number): string {
   return `INR ${(paise / 100).toFixed(2)}`;
 }
 
+function formatTimestamp(iso: string): string {
+  if (!iso) return '—';
+  return `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC`;
+}
+
 function downloadCsv(filename: string, headers: string[], rows: string[][]) {
   const esc = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const csv = [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
@@ -391,7 +396,7 @@ export function MasterPortalClient({
                   <td className="py-2 pr-3 font-mono text-ink">{formatInr(tx.amountPaise)}</td>
                   <td className="py-2 pr-3 text-muted">{tx.confirmedBy || '—'}</td>
                   <td className="py-2 font-mono text-[10px] text-muted">
-                    {new Date(tx.confirmedAt).toLocaleString()}
+                    {formatTimestamp(tx.confirmedAt)}
                   </td>
                 </tr>
               ))}
@@ -443,7 +448,7 @@ export function MasterPortalClient({
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {(['1', '2'] as const).map((slot) => {
-            const src = slot === '1' ? qr1Data || '/payment-qr.png' : qr2Data || '/payment-qr-2.png';
+            const src = slot === '1' ? qr1Data || '/payment-qr.png' : qr2Data || '';
             const isActive = activeQrSlot === slot;
             return (
               <div
@@ -453,7 +458,13 @@ export function MasterPortalClient({
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <img src={src} alt={`Payment QR ${slot}`} className="h-20 w-20 rounded bg-white p-1" />
+                  {src ? (
+                    <img src={src} alt={`Payment QR ${slot}`} className="h-20 w-20 rounded bg-white p-1" />
+                  ) : (
+                    <div className="flex h-20 w-20 items-center justify-center rounded border border-dashed border-border bg-card font-mono text-[10px] text-muted">
+                      Empty
+                    </div>
+                  )}
                   <div>
                     <p className="font-mono text-xs font-bold text-ink">
                       QR Slot {slot} {isActive ? '(ACTIVE)' : ''}
@@ -564,7 +575,7 @@ export function MasterPortalClient({
                 <tr key={a.id}>
                   <td className="py-2 pr-3 font-mono text-muted">{a.seq}</td>
                   <td className="py-2 pr-3 font-mono text-[10px] text-muted">
-                    {new Date(a.createdAt).toLocaleString()}
+                    {formatTimestamp(a.createdAt)}
                   </td>
                   <td className="py-2 pr-3 text-ink">{a.actorName}</td>
                   <td className="py-2 pr-3 font-mono text-glow">{a.actorRole}</td>

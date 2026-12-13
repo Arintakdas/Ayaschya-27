@@ -39,30 +39,50 @@ async function deliverOnce(payload: EmailPayload): Promise<void> {
   }
 
   const host = process.env.SMTP_HOST;
-  if (!host) {
-    // Dev/test mode without SMTP configured: record as SENT in email_logs
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('Neither RESEND_API_KEY nor SMTP_HOST is configured');
+  if (host) {
+    const transporter = nodemailer.createTransport({
+      host,
+      port: Number.parseInt(process.env.SMTP_PORT || '587', 10),
+      secure: process.env.SMTP_PORT === '465',
+      auth: process.env.SMTP_USER
+        ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || '' }
+        : undefined,
+    });
+
+    await transporter.sendMail({
+      from,
+      to: payload.to,
+      subject: payload.subject,
+      text: payload.text,
+      html: payload.html,
+    });
+    return;
+  }
+
+  const webappUrl = process.env.GOOGLE_SHEETS_WEBAPP_URL;
+  if (webappUrl) {
+    const res = await fetch(webappUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'send_email',
+        to: payload.to,
+        subject: payload.subject,
+        text: payload.text,
+        html: payload.html,
+        secret: process.env.GOOGLE_SHEETS_WEBAPP_SECRET || '',
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(`Apps Script email failed (${res.status})`);
     }
     return;
   }
 
-  const transporter = nodemailer.createTransport({
-    host,
-    port: Number.parseInt(process.env.SMTP_PORT || '587', 10),
-    secure: process.env.SMTP_PORT === '465',
-    auth: process.env.SMTP_USER
-      ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || '' }
-      : undefined,
-  });
-
-  await transporter.sendMail({
-    from,
-    to: payload.to,
-    subject: payload.subject,
-    text: payload.text,
-    html: payload.html,
-  });
+  // Dev/test mode without email provider configured: record in email_logs
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('No email provider configured (set RESEND_API_KEY, SMTP_HOST, or GOOGLE_SHEETS_WEBAPP_URL)');
+  }
 }
 
 /**

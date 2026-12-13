@@ -8,6 +8,7 @@ import { verifyCsrfToken, verifyOriginHeader } from '@/lib/security/csrf';
 import { signWithMlDsa } from '@/lib/security/pq-crypto';
 import { recordAuditEvent } from '@/lib/security/audit';
 import { sendPaymentConfirmationEmail } from '@/lib/email';
+import { syncStudentSummarySheet } from '@/lib/student-summary';
 
 const addGamesSchema = z.object({
   studentId: z.string().min(1),
@@ -124,22 +125,25 @@ export async function POST(request: Request) {
     idempotencyKey,
   });
 
-  await recordAuditEvent({
-    actorId: session.userId,
-    actorRole: Role.ADMIN,
-    action: 'ADMIN_STUDENT_GAMES_ADDED',
-    targetType: 'Payment',
-    targetId: payment.id,
-    details: {
-      studentId: student.id,
-      addedGameIds: uniqueGameIds,
-      addedPaise,
-      totalPaidPaise,
-      method: parsed.data.method,
-      receiptNo,
-      reference: parsed.data.reference || null,
-    },
-  }).catch(() => {});
+  await Promise.all([
+    syncStudentSummarySheet(student.id).catch(() => {}),
+    recordAuditEvent({
+      actorId: session.userId,
+      actorRole: Role.ADMIN,
+      action: 'ADMIN_STUDENT_GAMES_ADDED',
+      targetType: 'Payment',
+      targetId: payment.id,
+      details: {
+        studentId: student.id,
+        addedGameIds: uniqueGameIds,
+        addedPaise,
+        totalPaidPaise,
+        method: parsed.data.method,
+        receiptNo,
+        reference: parsed.data.reference || null,
+      },
+    }).catch(() => {}),
+  ]);
 
   const emailRes = await sendPaymentConfirmationEmail({
     to: student.email,

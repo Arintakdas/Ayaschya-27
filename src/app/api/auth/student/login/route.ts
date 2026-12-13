@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
 import { csvDb } from '@/lib/db';
+import { isGoogleSheetsConfigured } from '@/lib/sheets-db';
 import { Role } from '@/lib/types';
 import { verifyPassword } from '@/lib/security/password';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { createPortalSession } from '@/lib/security/session';
 import { loginSchema } from '@/lib/security/validation';
 import { recordAuditEvent } from '@/lib/security/audit';
+import { syncStudentSummarySheet } from '@/lib/student-summary';
 
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
@@ -44,14 +46,23 @@ export async function POST(request: Request) {
     userAgent: request.headers.get('user-agent') || undefined,
   });
 
-  await recordAuditEvent({
-    actorId: user.id,
-    actorRole: Role.STUDENT,
-    action: 'STUDENT_LOGIN',
-    targetType: 'User',
-    targetId: user.id,
-    details: {},
-  }).catch(() => {});
+  await Promise.all([
+    syncStudentSummarySheet(user.id).catch(() => {}),
+    recordAuditEvent({
+      actorId: user.id,
+      actorRole: Role.STUDENT,
+      action: 'STUDENT_LOGIN',
+      targetType: 'User',
+      targetId: user.id,
+      details: {},
+    }).catch(() => {}),
+  ]);
 
-  return NextResponse.json({ ok: true, csrfToken });
+  return NextResponse.json({
+    ok: true,
+    csrfToken,
+    studentId: user.id,
+    name: user.name,
+    storageBackend: isGoogleSheetsConfigured() ? 'google-sheets' : 'local-csv',
+  });
 }

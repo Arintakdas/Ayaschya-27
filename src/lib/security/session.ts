@@ -49,10 +49,14 @@ export async function createPortalSession(opts: CreateSessionOptions) {
     userAgent: opts.userAgent ?? null,
   });
 
+  const isHttps =
+    process.env.VERCEL === '1' ||
+    Boolean(process.env.NEXT_PUBLIC_APP_URL?.startsWith('https://'));
+
   const cookieStore = await cookies();
   cookieStore.set(PORTAL_COOKIE_NAMES[opts.role], rawToken, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: process.env.NODE_ENV === 'production' && isHttps,
     sameSite: 'lax',
     path: '/',
     expires: expiresAt,

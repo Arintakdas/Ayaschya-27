@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { Eye, EyeOff } from 'lucide-react';
 
 export function StudentAuthForm() {
   const router = useRouter();
@@ -19,6 +20,8 @@ export function StudentAuthForm() {
   );
   const [verifyLink, setVerifyLink] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -94,10 +97,20 @@ export function StudentAuthForm() {
         return;
       }
       if (mode === 'signup') {
+        setInfo(
+          data.studentId
+            ? `Enlisted as ${data.studentId}. Entering Student Portal...`
+            : 'Account created! Entering Student Portal...'
+        );
         router.push('/student');
         router.refresh();
         return;
       }
+      setInfo(
+        data.name
+          ? `Welcome back, ${data.name}. Entering Student Portal...`
+          : 'Authenticated! Entering Student Portal...'
+      );
       router.push('/student');
       router.refresh();
     } catch {
@@ -112,7 +125,7 @@ export function StudentAuthForm() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-sans text-2xl font-bold text-ink">
           {mode === 'login'
             ? 'Student Bunker Login'
@@ -122,17 +135,66 @@ export function StudentAuthForm() {
                 ? 'Forgot Password'
                 : 'Reset Password'}
         </h1>
-        <button
-          type="button"
-          onClick={() => {
-            setMode(mode === 'login' ? 'signup' : 'login');
-            setError('');
-          }}
-          className="font-mono text-xs uppercase text-glow hover:underline"
-        >
-          {mode === 'login' ? 'Create Account' : 'Back to Login'}
-        </button>
       </div>
+
+      {(mode === 'login' || mode === 'signup') && (
+        <div
+          role="tablist"
+          aria-label="Student authentication mode"
+          className="mb-5 grid grid-cols-2 rounded-lg border border-[rgba(34,240,140,0.22)] bg-[#050A08]/80 p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'login'}
+            onClick={() => {
+              setMode('login');
+              setError('');
+              setInfo('');
+            }}
+            className={`rounded-md py-2 font-mono text-xs font-bold uppercase tracking-wider transition-colors ${
+              mode === 'login'
+                ? 'bg-[#22F08C] text-[#050A08]'
+                : 'text-[#98ABA2] hover:text-[#F2F7F4]'
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'signup'}
+            onClick={() => {
+              setMode('signup');
+              setError('');
+              setInfo('');
+            }}
+            className={`rounded-md py-2 font-mono text-xs font-bold uppercase tracking-wider transition-colors ${
+              mode === 'signup'
+                ? 'bg-[#22F08C] text-[#050A08]'
+                : 'text-[#98ABA2] hover:text-[#F2F7F4]'
+            }`}
+          >
+            Register
+          </button>
+        </div>
+      )}
+
+      {(mode === 'forgot' || mode === 'reset') && (
+        <div className="mb-4">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('login');
+              setError('');
+              setInfo('');
+            }}
+            className="font-mono text-xs uppercase text-glow hover:underline"
+          >
+            ← Back to Sign In
+          </button>
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="mb-4 rounded border border-red-500/50 bg-red-950/40 p-3 font-mono text-xs text-red-200">
@@ -160,6 +222,8 @@ export function StudentAuthForm() {
               <input
                 id="s-name"
                 required
+                autoComplete="name"
+                placeholder="e.g. Anushka Saha"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className={inputCls}
@@ -172,7 +236,10 @@ export function StudentAuthForm() {
                 </label>
                 <input
                   id="s-phone"
+                  type="tel"
                   required
+                  autoComplete="tel"
+                  placeholder="10-digit mobile number"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className={inputCls}
@@ -199,6 +266,7 @@ export function StudentAuthForm() {
                 <input
                   id="s-college"
                   required
+                  autoComplete="organization"
                   value={college}
                   onChange={(e) => setCollege(e.target.value)}
                   className={inputCls}
@@ -229,6 +297,8 @@ export function StudentAuthForm() {
               id="s-email"
               type="email"
               required
+              autoComplete="email"
+              placeholder="you@college.edu.in"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className={inputCls}
@@ -238,18 +308,40 @@ export function StudentAuthForm() {
 
         {(mode === 'login' || mode === 'signup') && (
           <div>
-            <label htmlFor="s-pass" className="mb-1 block font-mono text-xs uppercase text-muted">
-              Password {mode === 'signup' && '(min 10 chars)'}
-            </label>
-            <input
-              id="s-pass"
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputCls}
-            />
+            <div className="mb-1 flex items-center justify-between">
+              <label htmlFor="s-pass" className="block font-mono text-xs uppercase text-muted">
+                Password {mode === 'signup' && '(min 10 chars)'}
+              </label>
+              {mode === 'signup' && (
+                <span
+                  className={`font-mono text-[11px] ${
+                    password.length >= 10 ? 'text-[#22F08C]' : 'text-[#98ABA2]'
+                  }`}
+                >
+                  {password.length}/10+
+                </span>
+              )}
+            </div>
+            <div className="relative">
+              <input
+                id="s-pass"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                minLength={mode === 'signup' ? 10 : 8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={`${inputCls} pr-10`}
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#98ABA2] hover:text-[#22F08C]"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
         )}
 
@@ -271,15 +363,26 @@ export function StudentAuthForm() {
               <label htmlFor="s-npass" className="mb-1 block font-mono text-xs uppercase text-muted">
                 New Password (min 10 chars)
               </label>
-              <input
-                id="s-npass"
-                type="password"
-                required
-                minLength={10}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className={inputCls}
-              />
+              <div className="relative">
+                <input
+                  id="s-npass"
+                  type={showNewPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="new-password"
+                  minLength={10}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className={`${inputCls} pr-10`}
+                />
+                <button
+                  type="button"
+                  aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#98ABA2] hover:text-[#22F08C]"
+                >
+                  {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
           </>
         )}

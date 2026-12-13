@@ -1,11 +1,15 @@
+import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { csvDb } from '@/lib/db';
+import { isGoogleSheetsConfigured } from '@/lib/sheets-db';
 import { Role } from '@/lib/types';
 import { hashPassword } from '@/lib/security/password';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { createPortalSession } from '@/lib/security/session';
 import { studentSignupSchema } from '@/lib/security/validation';
 import { recordAuditEvent } from '@/lib/security/audit';
+import { sendRegistrationConfirmationEmail } from '@/lib/email';
+import { syncStudentSummarySheet } from '@/lib/student-summary';
 
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
@@ -36,8 +40,10 @@ export async function POST(request: Request) {
   }
 
   const passwordHash = await hashPassword(parsed.data.password);
+  const uniqueId = `AY27-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
   const user = await csvDb.users.create({
+    id: uniqueId,
     email,
     name: parsed.data.name,
     phone: parsed.data.phone,
@@ -61,19 +67,30 @@ export async function POST(request: Request) {
     userAgent: request.headers.get('user-agent') || undefined,
   });
 
-  await recordAuditEvent({
-    actorId: user.id,
-    actorRole: Role.STUDENT,
-    action: 'STUDENT_SIGNUP',
-    targetType: 'User',
-    targetId: user.id,
-    details: { college: parsed.data.college },
-  }).catch(() => {});
+  await Promise.all([
+    syncStudentSummarySheet(user.id).catch(() => {}),
+    sendRegistrationConfirmationEmail({
+      to: user.email,
+      name: user.name,
+      uniqueId: user.id,
+    }).catch(() => {}),
+    recordAuditEvent({
+      actorId: user.id,
+      actorRole: Role.STUDENT,
+      action: 'STUDENT_SIGNUP',
+      targetType: 'User',
+      targetId: user.id,
+      details: { college: parsed.data.college },
+    }).catch(() => {}),
+  ]);
 
   return NextResponse.json(
     {
       ok: true,
       csrfToken,
+      studentId: user.id,
+      name: user.name,
+      storageBackend: isGoogleSheetsConfigured() ? 'google-sheets' : 'local-csv',
       message: 'Account created! Entering Student Portal...',
     },
     { status: 201 }

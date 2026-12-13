@@ -138,6 +138,27 @@ export async function sendEmailIdempotent(payload: EmailPayload) {
   return { skipped: false, log: failed ?? log };
 }
 
+export async function sendRegistrationConfirmationEmail(params: {
+  to: string;
+  name: string;
+  uniqueId: string;
+}) {
+  return sendEmailIdempotent({
+    to: params.to,
+    subject: `Ayaschya 27: Registration Confirmed (${params.uniqueId})`,
+    template: 'REGISTRATION_CONFIRMATION',
+    idempotencyKey: `reg_${params.uniqueId}`,
+    text: `Hello ${params.name},\n\nWelcome to Ayaschya 27 (GCETTS Annual Techfest)!\nYour Unique Student ID: ${params.uniqueId}\n\nNext step: Sign in to the Student Portal to select your games and generate your entry pass.\n\nSee you at the arena!`,
+    html: `<div style="font-family:sans-serif;background:#050A08;color:#F2F7F4;padding:24px;border-radius:12px;">
+      <h2 style="color:#22F08C;">Ayaschya 27 — Enlistment Confirmed</h2>
+      <p>Hello ${params.name},</p>
+      <p>Your student account is active. Keep your Unique Student ID handy for desk check-in:</p>
+      <p style="font-family:monospace;font-size:18px;font-weight:bold;color:#22F08C;">${params.uniqueId}</p>
+      <p>You can now sign in to the Student Portal to pick your Doomsday Games.</p>
+    </div>`,
+  });
+}
+
 export async function sendVerificationEmail(to: string, name: string, verifyUrl: string) {
   return sendEmailIdempotent({
     to,

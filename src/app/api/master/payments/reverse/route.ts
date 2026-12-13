@@ -4,6 +4,7 @@ import { Role } from '@/lib/types';
 import { getPortalSession } from '@/lib/security/session';
 import { verifyCsrfToken, verifyOriginHeader } from '@/lib/security/csrf';
 import { recordAuditEvent } from '@/lib/security/audit';
+import { syncStudentSummarySheet } from '@/lib/student-summary';
 
 export async function POST(request: Request) {
   if (!verifyOriginHeader(request)) {
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
   if (!reversed) {
     return NextResponse.json({ error: 'Payment record not found' }, { status: 404 });
   }
+  await syncStudentSummarySheet(studentId).catch(() => {});
 
   await recordAuditEvent({
     actorId: session.userId,

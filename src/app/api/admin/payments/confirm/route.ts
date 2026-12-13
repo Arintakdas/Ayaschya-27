@@ -7,6 +7,7 @@ import { getPortalSession } from '@/lib/security/session';
 import { verifyCsrfToken, verifyOriginHeader } from '@/lib/security/csrf';
 import { recordAuditEvent } from '@/lib/security/audit';
 import { sendPaymentConfirmationEmail } from '@/lib/email';
+import { syncStudentSummarySheet } from '@/lib/student-summary';
 
 const confirmSchema = z.object({
   studentId: z.string().min(1),
@@ -76,6 +77,7 @@ export async function POST(request: Request) {
   }
 
   await csvDb.registrations.markAllPaidForStudent(student.id);
+  await syncStudentSummarySheet(student.id).catch(() => {});
 
   await recordAuditEvent({
     actorId: session.userId,

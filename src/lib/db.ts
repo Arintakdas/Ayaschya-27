@@ -301,6 +301,7 @@ export const csvDb = {
     },
     async create(
       data: Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt' | 'passwordResetToken' | 'passwordResetExpiresAt'> & {
+        id?: string;
         passwordResetToken?: string | null;
         passwordResetExpiresAt?: string | null;
       }
@@ -310,7 +311,7 @@ export const csvDb = {
         ...data,
         passwordResetToken: data.passwordResetToken ?? null,
         passwordResetExpiresAt: data.passwordResetExpiresAt ?? null,
-        id: generateId('usr'),
+        id: data.id || generateId('usr'),
         createdAt: now,
         updatedAt: now,
       };

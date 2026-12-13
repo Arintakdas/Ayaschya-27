@@ -7,6 +7,7 @@ import { getPortalSession } from '@/lib/security/session';
 import { verifyCsrfToken, verifyOriginHeader } from '@/lib/security/csrf';
 import { signWithMlDsa } from '@/lib/security/pq-crypto';
 import { recordAuditEvent } from '@/lib/security/audit';
+import { syncStudentSummarySheet } from '@/lib/student-summary';
 
 const selectionSchema = z.object({
   gameIds: z.array(z.string().min(1)).min(1, 'Select at least one game').max(19),
@@ -80,6 +81,7 @@ export async function POST(request: Request) {
   );
 
   const payment = await csvDb.payments.upsertPendingForStudent(session.userId, totalPaise);
+  await syncStudentSummarySheet(session.userId).catch(() => {});
 
   await recordAuditEvent({
     actorId: session.userId,

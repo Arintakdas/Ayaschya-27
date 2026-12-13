@@ -116,7 +116,8 @@ export function getDefaultAdminSeeds() {
   return [
     {
       name: process.env.DEFAULT_SUPERADMIN_NAME || 'Super Admin',
-      email: (process.env.DEFAULT_SUPERADMIN_EMAIL || 'superadmin@ayaschya.gcetts.ac.in').toLowerCase(),
+      email: (process.env.DEFAULT_SUPERADMIN_EMAIL || 'anushkasaha880+super@gmail.com').toLowerCase(),
+      legacyEmail: 'superadmin@ayaschya.gcetts.ac.in',
       password: process.env.DEFAULT_SUPERADMIN_PASSWORD || 'SuperAdmin@2026',
       passkey: process.env.SUPERADMIN_AUTH_KEY || 'FEST-SUPER-2026-KEY',
       role: Role.MASTER,
@@ -124,7 +125,8 @@ export function getDefaultAdminSeeds() {
     },
     {
       name: process.env.DEFAULT_ADMIN_NAME || 'Normal Admin',
-      email: (process.env.DEFAULT_ADMIN_EMAIL || 'admin@ayaschya.gcetts.ac.in').toLowerCase(),
+      email: (process.env.DEFAULT_ADMIN_EMAIL || 'anushkasaha880@gmail.com').toLowerCase(),
+      legacyEmail: 'admin@ayaschya.gcetts.ac.in',
       password: process.env.DEFAULT_ADMIN_PASSWORD || 'Admin@2026',
       passkey: process.env.ADMIN_AUTH_KEY || process.env.ADMIN_INVITE_CODE || 'FEST-ADMIN-2026-KEY',
       role: Role.ADMIN,
@@ -140,25 +142,31 @@ export async function ensureDefaultAdmins(): Promise<void> {
   const seeds = getDefaultAdminSeeds();
   for (const seed of seeds) {
     const existing = await csvDb.users.findByEmail(seed.email);
-    if (!existing) {
-      const passwordHash = await hashPassword(seed.password);
-      await csvDb.users.create({
-        email: seed.email,
-        name: seed.name,
-        phone: '+91 90000 00000',
-        college: 'GCETTS, Serampore',
-        department: 'Committee 2K26-27',
-        year: seed.role === Role.MASTER ? 'Super Admin' : 'Normal Admin',
-        role: seed.role,
-        passwordHash,
-        emailVerified: new Date().toISOString(),
-        emailVerifyToken: null,
-        totpSecret: null,
-        totpEnabled: true,
-        dpdpConsentAt: new Date().toISOString(),
-        dpdpConsentText: 'Default Ayaschya 27 Admin Account',
-        deletedAt: null,
-      });
+    if (existing) continue;
+
+    const legacy = await csvDb.users.findByEmail(seed.legacyEmail);
+    if (legacy) {
+      await csvDb.users.update(legacy.id, { email: seed.email });
+      continue;
     }
+
+    const passwordHash = await hashPassword(seed.password);
+    await csvDb.users.create({
+      email: seed.email,
+      name: seed.name,
+      phone: '+91 90000 00000',
+      college: 'GCETTS, Serampore',
+      department: 'Committee 2K26-27',
+      year: seed.role === Role.MASTER ? 'Super Admin' : 'Normal Admin',
+      role: seed.role,
+      passwordHash,
+      emailVerified: new Date().toISOString(),
+      emailVerifyToken: null,
+      totpSecret: null,
+      totpEnabled: true,
+      dpdpConsentAt: new Date().toISOString(),
+      dpdpConsentText: 'Default Ayaschya 27 Admin Account',
+      deletedAt: null,
+    });
   }
 }

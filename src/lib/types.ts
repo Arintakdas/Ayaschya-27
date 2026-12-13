@@ -26,6 +26,7 @@ export const Wing = {
   GAMES: 'GAMES',
   CULTURAL: 'CULTURAL',
   CLASS_REP: 'CLASS_REP',
+  DEVELOPER: 'DEVELOPER',
 } as const;
 export type Wing = (typeof Wing)[keyof typeof Wing];
 

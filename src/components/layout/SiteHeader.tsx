@@ -16,6 +16,7 @@ export function SiteHeader({ texavisionUrl = 'https://texavision.co.in' }: SiteH
   const navItems = [
     { label: 'Home', href: '/' },
     { label: 'Events', href: '/events' },
+    { label: 'Team', href: '/team' },
     { label: 'About', href: '/about' },
     { label: 'Gallery', href: '/gallery' },
     { label: 'Contact', href: '/contact' },

@@ -105,6 +105,7 @@ export function SiteFooter({ settings, organizers }: SiteFooterProps) {
             <ul className="grid grid-cols-2 gap-2 font-mono text-xs text-silver-green">
               <li><Link href="/" className="hover:text-glow">Home</Link></li>
               <li><Link href="/events" className="hover:text-glow">Events</Link></li>
+              <li><Link href="/team" className="hover:text-glow">Team</Link></li>
               <li><Link href="/about" className="hover:text-glow">About</Link></li>
               <li><Link href="/gallery" className="hover:text-glow">Gallery</Link></li>
               <li><Link href="/contact" className="hover:text-glow">Contact</Link></li>

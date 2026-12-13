@@ -84,6 +84,7 @@ export async function getOrganizersByWing() {
       games: all.filter((o) => o.wing === Wing.GAMES),
       cultural: all.filter((o) => o.wing === Wing.CULTURAL),
       classReps: all.filter((o) => o.wing === Wing.CLASS_REP),
+      developers: all.filter((o) => o.wing === Wing.DEVELOPER),
     };
   } catch {
     return {
@@ -92,6 +93,7 @@ export async function getOrganizersByWing() {
       games: [],
       cultural: [],
       classReps: [],
+      developers: [],
     };
   }
 }

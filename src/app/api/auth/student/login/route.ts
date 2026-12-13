@@ -1,6 +1,5 @@
 import { after, NextResponse } from 'next/server';
 import { csvDb } from '@/lib/db';
-import { isGoogleSheetsConfigured } from '@/lib/sheets-db';
 import { Role } from '@/lib/types';
 import { verifyPassword } from '@/lib/security/password';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
@@ -65,6 +64,5 @@ export async function POST(request: Request) {
     csrfToken,
     studentId: user.id,
     name: user.name,
-    storageBackend: isGoogleSheetsConfigured() ? 'google-sheets' : 'local-csv',
   });
 }

@@ -15,35 +15,6 @@ import { getGameImagePath } from '@/lib/game-media';
 
 export const dynamic = 'force-dynamic';
 
-const SCHEDULE_PHASES = [
-  {
-    phase: 'DAY 01 // OPENING & PRELIMS',
-    date: 'TBA',
-    items: [
-      'On-campus QR check-in & contingent verification at Main Gate Desk',
-      'Inaugural address by GCETTS Students\' Activity & Welfare Committee 2K26-27',
-      'Decode, Aptitude, Tech Quiz Prelims, Chess & Carrom opening rounds',
-    ],
-  },
-  {
-    phase: 'DAY 02 // ARENA & BRACKETS',
-    date: 'TBA',
-    items: [
-      'Free Fire, E-Football, FC Mobile & Table Tennis knockout stages',
-      'Campus-wide Treasure Hunt & Parliamentary Debate',
-      'Rubik\'s Cube WCA solves, Arm Wrestling, UNO & Card Games',
-    ],
-  },
-  {
-    phase: 'FINALE // PRIZE DISTRIBUTION',
-    date: 'TBA',
-    items: [
-      'Tech Quiz & Coding Finals on the main stage',
-      'Closing ceremony, championship trophies & Texavision 2k27 felicitation',
-    ],
-  },
-];
-
 const GALLERY_MASONRY = [
   { src: '/asset/DECODE.webp', title: 'Decode Arena', tall: true },
   { src: '/asset/CARROM.webp', title: 'Carrom Boards', tall: false },
@@ -222,7 +193,7 @@ export default async function HomePage() {
                 </p>
                 <p className="flex items-center gap-2.5 text-sm text-[#98ABA2]">
                   <Calendar className="h-4 w-4 shrink-0 text-[#22F08C]" aria-hidden="true" />
-                  <span>Dates &amp; Room Allocations: TBA</span>
+                  <span>Single-Day TechFest (Schedule TBA)</span>
                 </p>
               </div>
               <p className="mt-6 border-t border-[rgba(34,240,140,0.12)] pt-4 font-mono text-[11px] uppercase tracking-[0.16em] text-[#98ABA2]">
@@ -233,42 +204,7 @@ export default async function HomePage() {
         </Reveal>
       </Section>
 
-      {/* 5. SCHEDULE TIMELINE */}
-      <Section
-        id="schedule"
-        label="DISPATCH TIMELINE"
-        title="Schedule Overview"
-        subtitle="Exact timings and lab/ground allocations are marked TBA until finalized by the organizing committee."
-        coords="STATUS // STANDBY"
-      >
-        <Reveal>
-          <div className="grid gap-6 lg:grid-cols-3">
-            {SCHEDULE_PHASES.map((phase) => (
-              <Card key={phase.phase} brackets className="p-6">
-                <div className="flex items-center justify-between border-b border-[rgba(34,240,140,0.14)] pb-3">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#22F08C]">
-                    {phase.phase}
-                  </span>
-                  <span className="font-mono text-[11px] text-[#98ABA2]">{phase.date}</span>
-                </div>
-                <ul className="mt-4 space-y-3 text-sm leading-relaxed text-[#C2D4CA]">
-                  {phase.items.map((item) => (
-                    <li key={item} className="flex items-start gap-2.5">
-                      <span
-                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#22F08C]"
-                        aria-hidden="true"
-                      />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            ))}
-          </div>
-        </Reveal>
-      </Section>
-
-      {/* 6. GALLERY (MASONRY, LAZY-LOADED) */}
+      {/* 5. GALLERY (MASONRY, LAZY-LOADED) */}
       <Section
         id="gallery"
         label="ARENA ARCHIVES"

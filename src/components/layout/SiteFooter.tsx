@@ -148,10 +148,10 @@ export function SiteFooter({ settings, organizers }: SiteFooterProps) {
           </div>
         </div>
 
-        {/* The Organizers by Wing */}
+        {/* Student Welfare Committee by Wing */}
         <div className="mt-10 border-t border-border pt-8">
           <h2 className="mb-4 font-mono text-xs font-bold uppercase tracking-widest text-glow">
-            The Organizers // Committee 2K26-27
+            Student Welfare Committee
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {wingSections.map((wing) => (

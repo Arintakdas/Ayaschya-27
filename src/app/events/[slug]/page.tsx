@@ -92,12 +92,21 @@ export default async function EventDetailPage({
       />
 
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-        <Link
-          href="/events"
-          className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-glow hover:underline"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to Games and Activities
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-glow hover:underline"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to Home
+          </Link>
+          <span className="text-border">|</span>
+          <Link
+            href="/events"
+            className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-silver-green hover:text-glow hover:underline"
+          >
+            All Games and Activities
+          </Link>
+        </div>
 
         <div className="mt-6 overflow-hidden rounded-xl border border-border bg-card">
           {imgPath && (

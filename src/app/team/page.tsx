@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { Code2, GraduationCap, Shield, Users } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowLeft, Code2, GraduationCap, Shield, Users } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { getOrganizersByWing, getSiteSettings } from '@/lib/site-data';
 
@@ -73,6 +74,12 @@ export default async function TeamPage() {
   return (
     <div className="mx-auto max-w-[1280px] space-y-12 px-4 py-12 sm:px-6 lg:px-8">
       <header className="space-y-2 border-b border-[rgba(34,240,140,0.16)] pb-6">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-[#22F08C] hover:underline"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to Home
+        </Link>
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-[#22F08C]">
           {'//'} COMMAND ROSTER // {settings.committee_name}
         </p>

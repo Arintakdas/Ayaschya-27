@@ -1,4 +1,6 @@
 import React from 'react';
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import { GameIcon } from '@/components/artwork/GameIcon';
 import { Card } from '@/components/ui/Card';
 
@@ -25,6 +27,14 @@ export function LoginShell({
 }: LoginShellProps) {
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mb-6">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-[#22F08C] hover:underline"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to Home
+        </Link>
+      </div>
       <div className="grid items-start gap-8 lg:grid-cols-12">
         {/* Left Panel: Doomsday Games (Glass View) */}
         <section aria-label="Doomsday Games" className="lg:col-span-6">

@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Camera, Check, Download, Lock, LogOut, Receipt, Trash2, User } from 'lucide-react';
+import { ArrowLeft, Camera, Check, Download, Lock, LogOut, Receipt, Trash2, User } from 'lucide-react';
 import { hybridEncryptMessage } from '@/lib/security/pq-crypto';
 
 interface GameOption {
@@ -318,13 +319,21 @@ export function StudentPortalClient({
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="inline-flex items-center gap-2 rounded border border-border bg-card px-4 py-2 font-mono text-xs text-ink hover:border-glow"
-        >
-          <LogOut className="h-3.5 w-3.5" /> Sign Out
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 rounded border border-border bg-card px-4 py-2 font-mono text-xs text-ink hover:border-glow"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
+          </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-2 rounded border border-border bg-card px-4 py-2 font-mono text-xs text-ink hover:border-glow"
+          >
+            <LogOut className="h-3.5 w-3.5" /> Sign Out
+          </button>
+        </div>
       </div>
 
       {feedback && (

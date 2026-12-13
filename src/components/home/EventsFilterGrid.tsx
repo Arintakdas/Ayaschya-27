@@ -92,9 +92,7 @@ export function EventsFilterGrid({ events }: { events: HomepageEventItem[] }) {
             <div className="flex flex-1 flex-col justify-between p-6">
               <div>
                 <h3 className="font-sans text-xl font-bold text-[#F2F7F4] transition-colors duration-150 group-hover:text-[#22F08C]">
-                  <Link href={`/events/${ev.slug}`} target="_blank" rel="noopener noreferrer">
-                    {ev.name}
-                  </Link>
+                  <Link href={`/events/${ev.slug}`}>{ev.name}</Link>
                 </h3>
                 <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[#98ABA2]">
                   {ev.summary}
@@ -121,8 +119,6 @@ export function EventsFilterGrid({ events }: { events: HomepageEventItem[] }) {
                 </Link>
                 <Link
                   href={`/events/${ev.slug}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#98ABA2] transition-colors hover:text-[#22F08C]"
                 >
                   Rules &amp; Details

@@ -76,6 +76,17 @@ async function deliverOnce(payload: EmailPayload): Promise<void> {
     if (!res.ok) {
       throw new Error(`Apps Script email failed (${res.status})`);
     }
+    const json = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      emailed?: boolean;
+      error?: string;
+    } | null;
+    if (!json?.ok || !json?.emailed) {
+      throw new Error(
+        json?.error ||
+          'Apps Script Web App did not confirm email delivery. Redeploy google-apps-script.gs as a new version.'
+      );
+    }
     return;
   }
 

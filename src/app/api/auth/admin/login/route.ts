@@ -79,6 +79,17 @@ export async function POST(request: Request) {
   const allowPreview =
     !mailConfigured && (process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEV_OTP_PREVIEW === 'true');
 
+  if (!allowPreview && emailRes.log.status !== 'SENT') {
+    return NextResponse.json(
+      {
+        error: !mailConfigured
+          ? 'Email delivery is not configured in Vercel Environment Variables (add SMTP_HOST/SMTP_USER/SMTP_PASS, RESEND_API_KEY, or GOOGLE_SHEETS_WEBAPP_URL, or set ALLOW_DEV_OTP_PREVIEW=true).'
+          : `Failed to deliver 6-digit passcode to ${maskEmail(user.email)}: ${emailRes.log.lastError || 'Mail provider error'}`,
+      },
+      { status: !mailConfigured ? 503 : 502 }
+    );
+  }
+
   return NextResponse.json({
     ok: true,
     requiresOtp: true,

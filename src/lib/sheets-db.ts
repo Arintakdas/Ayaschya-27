@@ -10,12 +10,16 @@ function base64Url(input: Buffer | string): string {
     .replace(/\//g, '_');
 }
 
+function cleanEnv(raw: string | undefined): string {
+  return (raw || '').trim().replace(/^["']|["']$/g, '').trim();
+}
+
 export function getGoogleSheetsMode(): 'webapp' | 'service-account' | 'none' {
-  if (process.env.GOOGLE_SHEETS_WEBAPP_URL) return 'webapp';
+  if (cleanEnv(process.env.GOOGLE_SHEETS_WEBAPP_URL)) return 'webapp';
   if (
-    process.env.GOOGLE_SHEETS_SPREADSHEET_ID &&
-    process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL &&
-    process.env.GOOGLE_PRIVATE_KEY
+    cleanEnv(process.env.GOOGLE_SHEETS_SPREADSHEET_ID) &&
+    cleanEnv(process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL) &&
+    cleanEnv(process.env.GOOGLE_PRIVATE_KEY)
   ) {
     return 'service-account';
   }
@@ -77,7 +81,7 @@ export async function readSheetTable(
   tableName: string,
   headers: string[]
 ): Promise<Array<Record<string, string>> | null> {
-  const webappUrl = process.env.GOOGLE_SHEETS_WEBAPP_URL;
+  const webappUrl = cleanEnv(process.env.GOOGLE_SHEETS_WEBAPP_URL);
   if (webappUrl) {
     const res = await fetch(`${webappUrl}?table=${encodeURIComponent(tableName)}`, {
       cache: 'no-store',
@@ -128,7 +132,7 @@ export async function writeSheetTable(
   headers: string[],
   rows: Array<Record<string, unknown>>
 ): Promise<boolean> {
-  const webappUrl = process.env.GOOGLE_SHEETS_WEBAPP_URL;
+  const webappUrl = cleanEnv(process.env.GOOGLE_SHEETS_WEBAPP_URL);
   if (webappUrl) {
     const res = await fetch(webappUrl, {
       method: 'POST',
@@ -137,7 +141,7 @@ export async function writeSheetTable(
         table: tableName,
         headers,
         rows,
-        secret: process.env.GOOGLE_SHEETS_WEBAPP_SECRET || '',
+        secret: cleanEnv(process.env.GOOGLE_SHEETS_WEBAPP_SECRET),
       }),
     });
     if (!res.ok) {

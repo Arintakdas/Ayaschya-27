@@ -213,3 +213,39 @@ export async function sendPaymentConfirmationEmail(params: {
     </div>`,
   });
 }
+
+export function isMailDeliveryConfigured(): boolean {
+  return Boolean(
+    process.env.RESEND_API_KEY || process.env.SMTP_HOST || process.env.GOOGLE_SHEETS_WEBAPP_URL
+  );
+}
+
+export async function sendAdminOtpEmail(params: {
+  to: string;
+  fullName: string;
+  roleLabel: string;
+  code: string;
+}) {
+  return sendEmailIdempotent({
+    to: params.to,
+    subject: `Ayaschya 27 ${params.roleLabel} 6-Digit Sign-In Passcode`,
+    template: 'ADMIN_LOGIN_OTP',
+    text: [
+      `Hello ${params.fullName},`,
+      '',
+      `Your 6-digit authentication passcode for Ayaschya 27 ${params.roleLabel} login is: ${params.code}`,
+      '',
+      'This passcode expires in 5 minutes. Do not share it with anyone.',
+    ].join('\n'),
+    html: `<div style="font-family:sans-serif;background:#050A08;color:#F2F7F4;padding:24px;border-radius:12px;border:1px solid #22F08C;">
+      <p style="margin:0 0 6px;font-family:monospace;font-size:11px;letter-spacing:2px;color:#22F08C;">AYASCHYA 27 // GCETTS TEXAVISION 2K27</p>
+      <h2 style="margin:0 0 10px;color:#F2F7F4;">Admin Bunker Verification</h2>
+      <p style="margin:0 0 14px;color:#C2D4CA;">Hello <strong>${params.fullName}</strong> (${params.roleLabel}), use this 6-digit passcode to sign in:</p>
+      <div style="font-size:32px;font-weight:700;letter-spacing:8px;text-align:center;padding:16px;background:#0a1913;border:1px dashed #22F08C;border-radius:8px;color:#22F08C;">
+        ${params.code}
+      </div>
+      <p style="margin:14px 0 0;font-size:12px;color:#98ABA2;">This code expires in 5 minutes.</p>
+    </div>`,
+  });
+}
+

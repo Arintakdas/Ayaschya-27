@@ -270,6 +270,20 @@ export const csvDb = {
       const found = rows.find((r) => r.email.toLowerCase() === email.toLowerCase());
       return found ? mapUser(found) : null;
     },
+    async findAdminOrMasterByIdentifier(identifier: string): Promise<UserRecord | null> {
+      const needle = identifier.trim().toLowerCase();
+      if (!needle) return null;
+      const rows = await readCsvTable('users', CSV_HEADERS.users);
+      const found = rows
+        .map(mapUser)
+        .find(
+          (u) =>
+            !u.deletedAt &&
+            (u.role === Role.ADMIN || u.role === Role.MASTER) &&
+            (u.name.trim().toLowerCase() === needle || u.email.trim().toLowerCase() === needle)
+        );
+      return found ?? null;
+    },
     async findById(id: string): Promise<UserRecord | null> {
       const rows = await readCsvTable('users', CSV_HEADERS.users);
       const found = rows.find((r) => r.id === id);

@@ -1,67 +1,93 @@
 import { NextResponse } from 'next/server';
-import * as OTPAuth from 'otpauth';
+import { z } from 'zod';
 import { csvDb } from '@/lib/db';
 import { Role } from '@/lib/types';
 import { verifyPassword } from '@/lib/security/password';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
-import { createPortalSession } from '@/lib/security/session';
-import { adminLoginSchema } from '@/lib/security/validation';
 import { recordAuditEvent } from '@/lib/security/audit';
+import { isMailDeliveryConfigured, sendAdminOtpEmail } from '@/lib/email';
+import {
+  createOtpChallengeToken,
+  ensureDefaultAdmins,
+  generateSixDigitOtp,
+  maskEmail,
+  verifyAdminRolePasskey,
+} from '@/lib/security/admin-otp';
+
+const step1LoginSchema = z.object({
+  name: z.string().trim().min(1).max(160),
+  password: z.string().min(6).max(128),
+  passkey: z.string().trim().min(4).max(128),
+});
 
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
-  const rl = checkRateLimit(`admin-login:${ip}`, 10, 15 * 60 * 1000);
+  const rl = checkRateLimit(`admin-login:${ip}`, 15, 15 * 60 * 1000);
   if (!rl.allowed) {
-    return NextResponse.json({ error: 'Too many attempts.' }, { status: 429 });
+    return NextResponse.json({ error: 'Too many attempts. Please wait and try again.' }, { status: 429 });
   }
 
   const body = await request.json().catch(() => null);
-  const parsed = adminLoginSchema.safeParse(body);
+  const parsed = step1LoginSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid credentials or TOTP format' }, { status: 400 });
+    return NextResponse.json({ error: 'Admin Name, Password, and Passkey are required.' }, { status: 400 });
   }
 
-  const email = parsed.data.email.toLowerCase();
-  const user = await csvDb.users.findByEmail(email);
+  await ensureDefaultAdmins();
 
-  if (!user || user.role !== Role.ADMIN || !user.passwordHash || !user.totpSecret || !user.totpEnabled) {
-    return NextResponse.json({ error: 'Invalid Admin credentials or MFA not enabled' }, { status: 401 });
+  const user = await csvDb.users.findAdminOrMasterByIdentifier(parsed.data.name);
+  if (!user || !user.passwordHash) {
+    return NextResponse.json({ error: 'Invalid Admin Name, Password, or Passkey.' }, { status: 401 });
   }
 
   const passOk = await verifyPassword(user.passwordHash, parsed.data.password);
-  if (!passOk) {
-    return NextResponse.json({ error: 'Invalid Admin credentials' }, { status: 401 });
+  const passkeyOk = verifyAdminRolePasskey(parsed.data.passkey, user.role);
+
+  if (!passOk || !passkeyOk) {
+    return NextResponse.json({ error: 'Invalid Admin Name, Password, or Passkey.' }, { status: 401 });
   }
 
-  const totp = new OTPAuth.TOTP({
-    issuer: 'Ayaschya27',
-    label: user.email,
-    algorithm: 'SHA1',
-    digits: 6,
-    period: 30,
-    secret: OTPAuth.Secret.fromBase32(user.totpSecret),
+  const code = generateSixDigitOtp();
+  const challengeToken = createOtpChallengeToken({
+    userId: user.id,
+    role: user.role,
+    email: user.email,
+    code,
+    ttlSeconds: 300,
   });
 
-  const delta = totp.validate({ token: parsed.data.totpCode, window: 1 });
-  if (delta === null) {
-    return NextResponse.json({ error: 'Invalid TOTP MFA code' }, { status: 401 });
-  }
+  const displayRole = user.role === Role.MASTER ? 'superadmin' : 'admin';
+  const roleLabel = displayRole === 'superadmin' ? 'Super Admin' : 'Normal Admin';
 
-  const { csrfToken } = await createPortalSession({
-    userId: user.id,
-    role: Role.ADMIN,
-    mfaVerified: true,
-    userAgent: request.headers.get('user-agent') || undefined,
+  const mailConfigured = isMailDeliveryConfigured();
+  const emailRes = await sendAdminOtpEmail({
+    to: user.email,
+    fullName: user.name,
+    roleLabel,
+    code,
   });
 
   await recordAuditEvent({
     actorId: user.id,
-    actorRole: Role.ADMIN,
-    action: 'ADMIN_LOGIN_MFA',
+    actorRole: user.role,
+    action: 'ADMIN_LOGIN_STEP1_PASSKEY',
     targetType: 'User',
     targetId: user.id,
-    details: {},
+    details: { displayRole, mailStatus: emailRes.log.status },
   }).catch(() => {});
 
-  return NextResponse.json({ ok: true, csrfToken });
+  const allowPreview =
+    !mailConfigured && (process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEV_OTP_PREVIEW === 'true');
+
+  return NextResponse.json({
+    ok: true,
+    requiresOtp: true,
+    challengeToken,
+    maskedEmail: maskEmail(user.email),
+    role: displayRole,
+    expiresInSeconds: 300,
+    resendCooldownSeconds: 30,
+    deliveredVia: mailConfigured ? 'email' : 'dev-preview',
+    ...(allowPreview ? { devOtpPreview: code } : {}),
+  });
 }

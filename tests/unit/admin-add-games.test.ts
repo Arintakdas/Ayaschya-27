@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { csvDb } from '@/lib/db';
-import { PaymentMethod, PaymentStatus } from '@/lib/types';
+import { PaymentMethod, PaymentStatus, Role } from '@/lib/types';
 import { sendPaymentConfirmationEmail } from '@/lib/email';
 import { signWithMlDsa, verifyWithMlDsa } from '@/lib/security/pq-crypto';
+import {
+  createOtpChallengeToken,
+  generateSixDigitOtp,
+  verifyAdminRolePasskey,
+  verifyOtpChallengeToken,
+  verifyOtpCodeAgainstChallenge,
+} from '@/lib/security/admin-otp';
 
 describe('Admin Desk: Add More Games + Cumulative Cash/QR Payment + Mail', () => {
   it('accumulates total paid across initial and additional game registrations and logs confirmation email', async () => {
@@ -53,5 +60,28 @@ describe('Admin Desk: Add More Games + Cumulative Cash/QR Payment + Mail', () =>
     expect(mailRes.skipped).toBe(false);
     expect(mailRes.log.status).toBe('SENT');
     expect(PaymentStatus.PAID).toBe('PAID');
+  });
+});
+
+describe('Admin Bunker Sign-In: Role Passkeys & 6-Digit Email OTP Challenge', () => {
+  it('validates role passkeys and verifies 6-digit OTP challenges', () => {
+    expect(verifyAdminRolePasskey('FEST-ADMIN-2026-KEY', Role.ADMIN)).toBe(true);
+    expect(verifyAdminRolePasskey('FEST-SUPER-2026-KEY', Role.ADMIN)).toBe(false);
+    expect(verifyAdminRolePasskey('FEST-SUPER-2026-KEY', Role.MASTER)).toBe(true);
+    expect(verifyAdminRolePasskey('FEST-ADMIN-2026-KEY', Role.MASTER)).toBe(false);
+
+    const code = generateSixDigitOtp();
+    expect(code).toMatch(/^\d{6}$/);
+
+    const token = createOtpChallengeToken({
+      userId: 'usr_admin_1',
+      role: Role.ADMIN,
+      email: 'admin@ayaschya.gcetts.ac.in',
+      code,
+    });
+    const parsed = verifyOtpChallengeToken(token);
+    expect(parsed).not.toBeNull();
+    expect(verifyOtpCodeAgainstChallenge(parsed!, code)).toBe(true);
+    expect(verifyOtpCodeAgainstChallenge(parsed!, code === '000000' ? '999999' : '000000')).toBe(false);
   });
 });

@@ -166,7 +166,14 @@ export async function writeCsvTable(
   rows: Array<Record<string, unknown>>
 ): Promise<void> {
   if (isGoogleSheetsConfigured()) {
-    await writeSheetTable(tableName, headers, rows).catch(() => {});
+    try {
+      await writeSheetTable(tableName, headers, rows);
+    } catch (err) {
+      console.error(`[csv-db] Failed writing table "${tableName}" to Google Sheets:`, err);
+      if (process.env.VERCEL === '1') {
+        throw err;
+      }
+    }
   }
   const filePath = path.join(DATA_DIR, `${tableName}.csv`);
   await fs.mkdir(DATA_DIR, { recursive: true });

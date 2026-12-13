@@ -10,13 +10,20 @@ function base64Url(input: Buffer | string): string {
     .replace(/\//g, '_');
 }
 
+export function getGoogleSheetsMode(): 'webapp' | 'service-account' | 'none' {
+  if (process.env.GOOGLE_SHEETS_WEBAPP_URL) return 'webapp';
+  if (
+    process.env.GOOGLE_SHEETS_SPREADSHEET_ID &&
+    process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL &&
+    process.env.GOOGLE_PRIVATE_KEY
+  ) {
+    return 'service-account';
+  }
+  return 'none';
+}
+
 export function isGoogleSheetsConfigured(): boolean {
-  return Boolean(
-    process.env.GOOGLE_SHEETS_WEBAPP_URL ||
-      (process.env.GOOGLE_SHEETS_SPREADSHEET_ID &&
-        process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL &&
-        process.env.GOOGLE_PRIVATE_KEY)
-  );
+  return getGoogleSheetsMode() !== 'none';
 }
 
 async function getGoogleAccessToken(): Promise<string> {
@@ -133,7 +140,21 @@ export async function writeSheetTable(
         secret: process.env.GOOGLE_SHEETS_WEBAPP_SECRET || '',
       }),
     });
-    return res.ok;
+    if (!res.ok) {
+      throw new Error(`Apps Script write failed (${res.status}) for table ${tableName}`);
+    }
+    const text = await res.text();
+    try {
+      const parsed = JSON.parse(text) as { ok?: boolean; error?: string };
+      if (parsed.error) {
+        throw new Error(`Apps Script error for ${tableName}: ${parsed.error}`);
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith('Apps Script error')) {
+        throw err;
+      }
+    }
+    return true;
   }
 
   const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
@@ -156,7 +177,7 @@ export async function writeSheetTable(
     }
   );
 
-  const putRes = await fetch(
+  let putRes = await fetch(
     `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${clearRange}?valueInputOption=RAW`,
     {
       method: 'PUT',
@@ -168,5 +189,35 @@ export async function writeSheetTable(
     }
   );
 
-  return putRes.ok;
+  if (putRes.status === 400) {
+    await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          requests: [{ addSheet: { properties: { title: tableName } } }],
+        }),
+      }
+    );
+    putRes = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${clearRange}?valueInputOption=RAW`,
+      {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ values: matrix }),
+      }
+    );
+  }
+
+  if (!putRes.ok) {
+    throw new Error(`Google Sheets write failed (${putRes.status}) for table ${tableName}`);
+  }
+  return true;
 }

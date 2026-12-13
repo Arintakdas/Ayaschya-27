@@ -20,6 +20,9 @@ export interface SiteSettingsMap {
   social_youtube: string;
   organiser_e2e_public_key: string;
   refund_dual_approval_limit_paise: string;
+  active_payment_qr: string;
+  payment_qr_1_data: string;
+  payment_qr_2_data: string;
 }
 
 const FALLBACK_SETTINGS: SiteSettingsMap = {
@@ -41,6 +44,9 @@ const FALLBACK_SETTINGS: SiteSettingsMap = {
   social_youtube: 'https://youtube.com',
   organiser_e2e_public_key: '',
   refund_dual_approval_limit_paise: '50000',
+  active_payment_qr: '1',
+  payment_qr_1_data: '',
+  payment_qr_2_data: '',
 };
 
 export async function getSiteSettings(): Promise<SiteSettingsMap> {

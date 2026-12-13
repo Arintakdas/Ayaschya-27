@@ -79,6 +79,9 @@ interface AdminPortalClientProps {
     credit_enabled: string;
     contact_email: string;
     contact_phone: string;
+    active_payment_qr?: string;
+    payment_qr_1_data?: string;
+    payment_qr_2_data?: string;
   };
   totalRegistrations: number;
 }
@@ -114,11 +117,15 @@ function buildUpiPayUrl(amountPaise: number, note: string): string {
 function PaymentQrPanel({
   amountPaise,
   note,
-  qrVersion,
+  activeQrSlot,
+  onSwitchQr,
+  customQrSrc,
 }: {
   amountPaise: number;
   note: string;
-  qrVersion: number;
+  activeQrSlot: '1' | '2';
+  onSwitchQr: (slot: '1' | '2') => void;
+  customQrSrc: string;
 }) {
   const [useAutoAmount, setUseAutoAmount] = useState(false);
   const [autoQrDataUrl, setAutoQrDataUrl] = useState('');
@@ -141,6 +148,30 @@ function PaymentQrPanel({
 
   return (
     <div className="flex min-w-[200px] flex-col items-center justify-center gap-2 rounded-xl border border-[rgba(34,240,140,0.3)] bg-[#07110D] p-3 text-center">
+      <div className="flex gap-1.5 font-mono text-[10px]">
+        <button
+          type="button"
+          onClick={() => onSwitchQr('1')}
+          className={`rounded px-2 py-0.5 uppercase ${
+            activeQrSlot === '1'
+              ? 'bg-[#22F08C] font-bold text-[#050A08]'
+              : 'border border-[rgba(34,240,140,0.25)] text-[#98ABA2]'
+          }`}
+        >
+          QR 1
+        </button>
+        <button
+          type="button"
+          onClick={() => onSwitchQr('2')}
+          className={`rounded px-2 py-0.5 uppercase ${
+            activeQrSlot === '2'
+              ? 'bg-[#22F08C] font-bold text-[#050A08]'
+              : 'border border-[rgba(34,240,140,0.25)] text-[#98ABA2]'
+          }`}
+        >
+          QR 2
+        </button>
+      </div>
       {showingDynamic ? (
         <img
           src={autoQrDataUrl}
@@ -149,8 +180,8 @@ function PaymentQrPanel({
         />
       ) : (
         <img
-          src={`/payment-qr.png?v=${qrVersion}`}
-          alt={`Pay via UPI QR (${UPI_ID})`}
+          src={customQrSrc}
+          alt={`Pay via UPI QR ${activeQrSlot} (${UPI_ID})`}
           className="h-52 w-auto max-w-[180px] rounded-lg bg-white p-1 object-contain"
         />
       )}
@@ -229,6 +260,15 @@ export function AdminPortalClient({
   const [creditText, setCreditText] = useState(settings.credit_text);
   const [collegeAddress, setCollegeAddress] = useState(settings.college_address);
   const [qrVersion, setQrVersion] = useState(0);
+  const [activeQrSlot, setActiveQrSlot] = useState<'1' | '2'>(
+    settings.active_payment_qr === '2' ? '2' : '1'
+  );
+  const [qr1Data, setQr1Data] = useState(settings.payment_qr_1_data || '');
+  const [qr2Data, setQr2Data] = useState(settings.payment_qr_2_data || '');
+  const activeCustomQrSrc =
+    activeQrSlot === '2'
+      ? qr2Data || `/payment-qr-2.png?v=${qrVersion}`
+      : qr1Data || `/payment-qr.png?v=${qrVersion}`;
 
   // KPI Overview calculations
   const overview = useMemo(() => {
@@ -467,21 +507,60 @@ export function AdminPortalClient({
     URL.revokeObjectURL(url);
   }
 
-  async function handleQrUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  async function switchQrSlot(slot: '1' | '2') {
+    setActiveQrSlot(slot);
+    const res = await fetch('/api/admin/payment-qr', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+      body: JSON.stringify({ activeSlot: slot }),
+    });
+    if (res.ok) {
+      setStatusMsg(`Switched active desk QR to QR ${slot}.`);
+    }
+  }
+
+  async function handleQrUpload(e: React.ChangeEvent<HTMLInputElement>, slot: '1' | '2' = '1') {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
     reader.onload = async () => {
-      const dataUrl = String(reader.result || '');
+      const rawUrl = String(reader.result || '');
+      let dataUrl = rawUrl;
+      if (rawUrl.length > 42_000) {
+        const img = new Image();
+        dataUrl = await new Promise<string>((resolve) => {
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const size = 260;
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, size, size);
+              ctx.drawImage(img, 0, 0, size, size);
+              resolve(canvas.toDataURL('image/png'));
+            } else {
+              resolve(rawUrl);
+            }
+          };
+          img.onerror = () => resolve(rawUrl);
+          img.src = rawUrl;
+        });
+      }
       const res = await fetch('/api/admin/payment-qr', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
-        body: JSON.stringify({ dataUrl }),
+        body: JSON.stringify({ slot, activeSlot: slot, dataUrl }),
       });
       const data = await res.json();
       if (res.ok) {
+        if (slot === '2') setQr2Data(dataUrl);
+        else setQr1Data(dataUrl);
+        setActiveQrSlot(slot);
         setQrVersion((v) => v + 1);
-        setStatusMsg('Updated /public/payment-qr.png successfully.');
+        setStatusMsg(`Updated Payment QR ${slot} successfully.`);
       } else {
         setStatusMsg(data.error || 'Failed to update QR image');
       }
@@ -1043,9 +1122,23 @@ export function AdminPortalClient({
                   >
                     Update Site Settings
                   </button>
-                  <label className="cursor-pointer rounded-lg border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-3.5 py-2 font-mono text-xs text-[#C2D4CA] hover:border-[#22F08C]">
-                    Replace /public/payment-qr.png
-                    <input type="file" accept="image/png" onChange={handleQrUpload} className="sr-only" />
+                  <label className="cursor-pointer rounded-lg border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-3 py-2 font-mono text-xs text-[#C2D4CA] hover:border-[#22F08C]">
+                    Upload QR 1
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => handleQrUpload(e, '1')}
+                      className="sr-only"
+                    />
+                  </label>
+                  <label className="cursor-pointer rounded-lg border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-3 py-2 font-mono text-xs text-[#C2D4CA] hover:border-[#22F08C]">
+                    Upload QR 2
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => handleQrUpload(e, '2')}
+                      className="sr-only"
+                    />
                   </label>
                 </div>
               </form>
@@ -1282,7 +1375,9 @@ export function AdminPortalClient({
                     <PaymentQrPanel
                       amountPaise={addGamesSubtotalPaise}
                       note={`${modalStudent.name} Games`}
-                      qrVersion={qrVersion}
+                      activeQrSlot={activeQrSlot}
+                      onSwitchQr={switchQrSlot}
+                      customQrSrc={activeCustomQrSrc}
                     />
                   )}
                 </div>
@@ -1405,7 +1500,9 @@ export function AdminPortalClient({
                 <PaymentQrPanel
                   amountPaise={pendingPayStudent.totalPaise}
                   note={`${pendingPayStudent.name} Fest`}
-                  qrVersion={qrVersion}
+                  activeQrSlot={activeQrSlot}
+                  onSwitchQr={switchQrSlot}
+                  customQrSrc={activeCustomQrSrc}
                 />
               )}
 

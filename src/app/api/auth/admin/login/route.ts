@@ -4,17 +4,11 @@ import { csvDb } from '@/lib/db';
 import { Role } from '@/lib/types';
 import { verifyPassword } from '@/lib/security/password';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
+import { createPortalSession } from '@/lib/security/session';
 import { recordAuditEvent } from '@/lib/security/audit';
-import { isMailDeliveryConfigured, sendAdminOtpEmail } from '@/lib/email';
-import {
-  createOtpChallengeToken,
-  ensureDefaultAdmins,
-  generateSixDigitOtp,
-  maskEmail,
-  verifyAdminRolePasskey,
-} from '@/lib/security/admin-otp';
+import { ensureDefaultAdmins, verifyAdminRolePasskey } from '@/lib/security/admin-otp';
 
-const step1LoginSchema = z.object({
+const adminLoginSchema = z.object({
   name: z.string().trim().min(1).max(160),
   password: z.string().min(6).max(128),
   passkey: z.string().trim().min(4).max(128),
@@ -28,7 +22,7 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null);
-  const parsed = step1LoginSchema.safeParse(body);
+  const parsed = adminLoginSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Admin Name, Password, and Passkey are required.' }, { status: 400 });
   }
@@ -47,58 +41,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid Admin Name, Password, or Passkey.' }, { status: 401 });
   }
 
-  const code = generateSixDigitOtp();
-  const challengeToken = createOtpChallengeToken({
+  const { csrfToken } = await createPortalSession({
     userId: user.id,
     role: user.role,
-    email: user.email,
-    code,
-    ttlSeconds: 300,
-  });
-
-  const displayRole = user.role === Role.MASTER ? 'superadmin' : 'admin';
-  const roleLabel = displayRole === 'superadmin' ? 'Super Admin' : 'Normal Admin';
-
-  const mailConfigured = isMailDeliveryConfigured();
-  const emailRes = await sendAdminOtpEmail({
-    to: user.email,
-    fullName: user.name,
-    roleLabel,
-    code,
+    mfaVerified: true,
+    webauthnVerified: user.role === Role.MASTER,
+    userAgent: request.headers.get('user-agent') || undefined,
   });
 
   await recordAuditEvent({
     actorId: user.id,
     actorRole: user.role,
-    action: 'ADMIN_LOGIN_STEP1_PASSKEY',
+    action: 'ADMIN_LOGIN_PASSKEY',
     targetType: 'User',
     targetId: user.id,
-    details: { displayRole, mailStatus: emailRes.log.status },
+    details: { role: user.role },
   }).catch(() => {});
 
-  const allowPreview =
-    !mailConfigured && (process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEV_OTP_PREVIEW === 'true');
-
-  if (!allowPreview && emailRes.log.status !== 'SENT') {
-    return NextResponse.json(
-      {
-        error: !mailConfigured
-          ? 'Email delivery is not configured in Vercel Environment Variables (add SMTP_HOST/SMTP_USER/SMTP_PASS, RESEND_API_KEY, or GOOGLE_SHEETS_WEBAPP_URL, or set ALLOW_DEV_OTP_PREVIEW=true).'
-          : `Failed to deliver 6-digit passcode to ${maskEmail(user.email)}: ${emailRes.log.lastError || 'Mail provider error'}`,
-      },
-      { status: !mailConfigured ? 503 : 502 }
-    );
-  }
+  const displayRole = user.role === Role.MASTER ? 'superadmin' : 'admin';
 
   return NextResponse.json({
     ok: true,
-    requiresOtp: true,
-    challengeToken,
-    maskedEmail: maskEmail(user.email),
+    csrfToken,
     role: displayRole,
-    expiresInSeconds: 300,
-    resendCooldownSeconds: 30,
-    deliveredVia: mailConfigured ? 'email' : 'dev-preview',
-    ...(allowPreview ? { devOtpPreview: code } : {}),
+    fullName: user.name,
+    redirectTo: user.role === Role.MASTER ? '/master' : '/admin',
   });
 }

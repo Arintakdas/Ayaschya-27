@@ -1,5 +1,5 @@
 /**
- * Google Apps Script Web App for Ayaschya 27 Google Sheets Database
+ * Google Apps Script Web App for Ayaschya 27 (Database + Free Email via MailApp)
  * Deploy as Web App -> Execute as: Me, Who has access: Anyone
  * Set Script Property: WEBAPP_SECRET = <matching GOOGLE_SHEETS_WEBAPP_SECRET>
  */
@@ -36,6 +36,21 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ error: 'Unauthorized' }))
       .setMimeType(ContentService.MimeType.JSON);
   }
+
+  // Action: Send Email via Google MailApp (no Resend/SMTP required)
+  if (body.action === 'send_email') {
+    MailApp.sendEmail({
+      to: body.to,
+      subject: body.subject,
+      body: body.text || '',
+      htmlBody: body.html || '',
+      name: 'Ayaschya 27 — GCETTS',
+    });
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, emailed: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // Default Action: Write Sheet Table
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(body.table) || ss.insertSheet(body.table);
   sheet.clearContents();

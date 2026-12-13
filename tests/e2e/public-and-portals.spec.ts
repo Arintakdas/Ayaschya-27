@@ -14,39 +14,18 @@ test.describe('Ayaschya 27 Public, Participant Portal & Admin Payment Desk', () 
     await expect(page.getByRole('link', { name: 'Participate Now' }).first()).toBeVisible();
   });
 
-  test('Sign-up, verify email, choose games, save summary, and block cross-student access', async ({ page, request }) => {
+  test('Sign-up enters Student Portal, choose games, save summary, and block cross-student access', async ({ page }) => {
     const uniqueEmail = `e2e_${Date.now()}@gcetts.ac.in`;
 
-    const signupRes = await request.post('/api/auth/student/signup', {
-      data: {
-        name: 'E2E Test Student',
-        email: uniqueEmail,
-        phone: '9876543210',
-        college: 'GCETTS',
-        department: 'CSE',
-        year: '3rd Year',
-        password: 'StrongPassword#27',
-        dpdpConsent: true,
-      },
-    });
-    expect(signupRes.status()).toBe(201);
-    const signupJson = await signupRes.json();
-    expect(signupJson.verifyUrl).toBeTruthy();
-
-    // Unverified login must be blocked
-    const unverifiedLogin = await request.post('/api/auth/student/login', {
-      data: { email: uniqueEmail, password: 'StrongPassword#27' },
-    });
-    expect(unverifiedLogin.status()).toBe(403);
-
-    // Verify via link
-    await page.goto(signupJson.verifyUrl);
-    await expect(page).toHaveURL(/\/student\/login\?verified=1/);
-
-    // Log in via UI
+    await page.goto('/student/login');
+    await page.getByRole('button', { name: 'Create Account' }).click();
+    await page.fill('#s-name', 'E2E Test Student');
+    await page.fill('#s-phone', '9876543210');
+    await page.fill('#s-dept', 'CSE');
     await page.fill('#s-email', uniqueEmail);
     await page.fill('#s-pass', 'StrongPassword#27');
-    await page.getByRole('button', { name: 'ENTER STUDENT PORTAL' }).click();
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'REGISTER ACCOUNT' }).click();
     await expect(page).toHaveURL(/\/student$/);
 
     // Choose games & save

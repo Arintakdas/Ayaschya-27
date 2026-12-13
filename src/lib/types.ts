@@ -109,6 +109,8 @@ export interface GameRecord {
   venue: string | null;
   time: string | null;
   date: string | null;
+  organizersInfo?: string | null;
+  winnerInfo?: string | null;
   iconKey: string;
   sort: number;
   active: boolean;

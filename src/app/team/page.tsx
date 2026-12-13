@@ -6,9 +6,9 @@ import { getOrganizersByWing, getSiteSettings } from '@/lib/site-data';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Team — Coordinators, Organizers, CRs & Developers',
+  title: 'Team — Student Welfare Committee, Organizers & Developers',
   description:
-    'Meet the Ayaschya 27 Coordinators, Wing Organizers, Class Representatives, and Developers at GCETTS Serampore.',
+    'Meet the Ayaschya 27 Student Welfare Committee In-Charge, Organizers (Class Representatives), and Developers at GCETTS Serampore.',
 };
 
 interface MemberCardItem {
@@ -77,7 +77,7 @@ export default async function TeamPage() {
           {'//'} COMMAND ROSTER // {settings.committee_name}
         </p>
         <h1 className="font-sans text-3xl font-bold tracking-tight text-[#F2F7F4] sm:text-4xl">
-          Coordinators, Organizers, CRs &amp; Developers
+          Student Welfare Committee, Organizers &amp; Developers
         </h1>
         <p className="max-w-2xl text-sm text-[#98ABA2]">
           Live roster synced directly from the <code className="text-[#22F08C]">organizers</code>{' '}
@@ -85,12 +85,12 @@ export default async function TeamPage() {
         </p>
       </header>
 
-      {/* 1. Coordinators & Wing Organizers */}
+      {/* 1. Student Welfare Committee In-Charge (All Wings) */}
       <section aria-labelledby="team-coordinators" className="space-y-4">
         <div className="flex items-center gap-2.5">
           <Shield className="h-5 w-5 text-[#22F08C]" aria-hidden="true" />
           <h2 id="team-coordinators" className="font-sans text-2xl font-bold text-[#F2F7F4]">
-            Coordinators &amp; Organizers
+            Student Welfare Committee In-Charge
           </h2>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -116,15 +116,15 @@ export default async function TeamPage() {
         </div>
       </section>
 
-      {/* 2. Class Representatives */}
+      {/* 2. Organizers (Class Representatives) */}
       <section aria-labelledby="team-crs" className="space-y-4">
         <div className="flex items-center gap-2.5">
           <GraduationCap className="h-5 w-5 text-[#22F08C]" aria-hidden="true" />
           <h2 id="team-crs" className="font-sans text-2xl font-bold text-[#F2F7F4]">
-            Class Representatives
+            Organizers (Class Representatives)
           </h2>
         </div>
-        <MemberGrid items={organizers.classReps} badgeLabel="Class Rep" />
+        <MemberGrid items={organizers.classReps} badgeLabel="Organizer" />
       </section>
 
       {/* 3. Developers */}

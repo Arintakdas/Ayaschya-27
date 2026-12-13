@@ -176,10 +176,10 @@ export function SiteFooter({ settings, organizers }: SiteFooterProps) {
           </div>
         </div>
 
-        {/* Class Representatives */}
+        {/* Organizers (Class Representatives) */}
         <div className="mt-8 border-t border-border pt-6">
           <h2 className="mb-3 font-mono text-xs font-bold uppercase tracking-widest text-glow">
-            Class Representatives
+            Organizers (Class Representatives)
           </h2>
           {organizers.classReps.length === 0 ? (
             <p className="text-xs text-muted">Class representatives editable in Admin portal.</p>

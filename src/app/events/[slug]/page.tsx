@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Calendar, Clock, MapPin, Users } from 'lucide-react';
+import { ArrowLeft, Calendar, Clock, MapPin, Phone, Trophy, Users } from 'lucide-react';
 import { csvDb } from '@/lib/db';
 import { GameIcon } from '@/components/artwork/GameIcon';
 import { HazardDivider } from '@/components/ui/HazardDivider';
@@ -173,6 +173,25 @@ export default async function EventDetailPage({
             <div className="space-y-4 text-sm leading-relaxed text-silver-green">
               <p className="font-medium text-ink">{game.summary}</p>
               <p className="whitespace-pre-line">{game.details}</p>
+            </div>
+
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-lg border border-border bg-bg p-4">
+                <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-glow">
+                  <Phone className="h-3.5 w-3.5" aria-hidden="true" /> Game Coordinators &amp; Contacts
+                </span>
+                <p className="mt-2 whitespace-pre-line font-mono text-xs text-ink">
+                  {game.organizersInfo || 'To be announced by Admin Desk'}
+                </p>
+              </div>
+              <div className="rounded-lg border border-border bg-bg p-4">
+                <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-glow">
+                  <Trophy className="h-3.5 w-3.5" aria-hidden="true" /> Official Winner / Results
+                </span>
+                <p className="mt-2 whitespace-pre-line font-mono text-xs text-ink">
+                  {game.winnerInfo || 'Results will be announced here after match completion'}
+                </p>
+              </div>
             </div>
 
             <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">

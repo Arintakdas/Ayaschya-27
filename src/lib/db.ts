@@ -40,8 +40,8 @@ export const CSV_HEADERS = {
   ],
   games: [
     'id', 'name', 'slug', 'tagline', 'summary', 'details', 'venue', 'time', 'date',
-    'iconKey', 'sort', 'active', 'minTeamSize', 'maxTeamSize', 'entryFeePaise',
-    'createdAt', 'updatedAt',
+    'organizersInfo', 'winnerInfo', 'iconKey', 'sort', 'active', 'minTeamSize', 'maxTeamSize',
+    'entryFeePaise', 'createdAt', 'updatedAt',
   ],
   registrations: [
     'id', 'userId', 'gameId', 'teamId', 'ticketCode', 'mldsaSignature',
@@ -145,6 +145,8 @@ function mapGame(r: Record<string, string>): GameRecord {
     venue: nullable(r.venue),
     time: nullable(r.time),
     date: nullable(r.date),
+    organizersInfo: nullable(r.organizersInfo),
+    winnerInfo: nullable(r.winnerInfo),
     iconKey: r.iconKey,
     sort: toInt(r.sort, 0),
     active: r.active !== 'false',

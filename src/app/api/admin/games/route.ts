@@ -40,6 +40,8 @@ export async function POST(request: Request) {
     venue: data.venue || null,
     time: data.time || null,
     date: data.date || null,
+    organizersInfo: data.organizersInfo || null,
+    winnerInfo: data.winnerInfo || null,
     iconKey: data.iconKey,
     sort: data.sort,
     active: data.active,

@@ -31,6 +31,8 @@ interface AdminGame {
   venue: string | null;
   time: string | null;
   date: string | null;
+  organizersInfo?: string | null;
+  winnerInfo?: string | null;
   iconKey: string;
   sort: number;
   active: boolean;
@@ -153,6 +155,8 @@ export function AdminPortalClient({
   const [venue, setVenue] = useState(selectedGame?.venue || '');
   const [time, setTime] = useState(selectedGame?.time || '');
   const [date, setDate] = useState(selectedGame?.date || '');
+  const [organizersInfo, setOrganizersInfo] = useState(selectedGame?.organizersInfo || '');
+  const [winnerInfo, setWinnerInfo] = useState(selectedGame?.winnerInfo || '');
 
   const [copyrightHolder, setCopyrightHolder] = useState(settings.copyright_holder);
   const [creditText, setCreditText] = useState(settings.credit_text);
@@ -480,6 +484,8 @@ export function AdminPortalClient({
         venue: venue || null,
         time: time || null,
         date: date || null,
+        organizersInfo: organizersInfo || null,
+        winnerInfo: winnerInfo || null,
       }),
     });
     const data = await res.json();
@@ -869,7 +875,9 @@ export function AdminPortalClient({
             </div>
 
             <div className="rounded-[14px] border border-[rgba(34,240,140,0.22)] bg-[#08110D]/90 p-6 space-y-4">
-              <h3 className="font-sans text-lg font-bold text-[#F2F7F4]">Edit Game Venue / Time / Date</h3>
+              <h3 className="font-sans text-lg font-bold text-[#F2F7F4]">
+                Edit Game Schedule, Coordinators &amp; Winner
+              </h3>
               <form onSubmit={handleSaveGameSchedule} className="space-y-3">
                 <select
                   value={selectedGameId}
@@ -879,6 +887,8 @@ export function AdminPortalClient({
                     setVenue(g?.venue || '');
                     setTime(g?.time || '');
                     setDate(g?.date || '');
+                    setOrganizersInfo(g?.organizersInfo || '');
+                    setWinnerInfo(g?.winnerInfo || '');
                   }}
                   className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-sm text-[#F2F7F4]"
                 >
@@ -908,6 +918,19 @@ export function AdminPortalClient({
                     className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
                   />
                 </div>
+                <textarea
+                  rows={2}
+                  placeholder="Game Coordinators & Contact Numbers (e.g. Rahul Roy (+91 98...), ...)"
+                  value={organizersInfo}
+                  onChange={(e) => setOrganizersInfo(e.target.value)}
+                  className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                />
+                <input
+                  placeholder="Official Winner / Results (leave blank until announced)"
+                  value={winnerInfo}
+                  onChange={(e) => setWinnerInfo(e.target.value)}
+                  className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                />
                 <button
                   type="submit"
                   className="rounded-lg bg-[#22F08C] px-5 py-2 font-mono text-xs font-bold uppercase text-[#050A08]"

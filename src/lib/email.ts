@@ -12,9 +12,13 @@ export interface EmailPayload {
   idempotencyKey?: string | null;
 }
 
+function cleanEnv(raw: string | undefined): string {
+  return (raw || '').trim().replace(/^["']|["']$/g, '').trim();
+}
+
 async function deliverOnce(payload: EmailPayload): Promise<void> {
-  const resendKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM || 'Ayaschya 27 <noreply@ayaschya.gcetts.ac.in>';
+  const resendKey = cleanEnv(process.env.RESEND_API_KEY);
+  const from = cleanEnv(process.env.EMAIL_FROM) || 'Ayaschya 27 <noreply@ayaschya.gcetts.ac.in>';
 
   if (resendKey) {
     const res = await fetch('https://api.resend.com/emails', {
@@ -38,15 +42,16 @@ async function deliverOnce(payload: EmailPayload): Promise<void> {
     return;
   }
 
-  const host = process.env.SMTP_HOST;
+  const host = cleanEnv(process.env.SMTP_HOST);
   if (host) {
+    const smtpPort = cleanEnv(process.env.SMTP_PORT) || '587';
+    const smtpUser = cleanEnv(process.env.SMTP_USER);
+    const smtpPass = cleanEnv(process.env.SMTP_PASS);
     const transporter = nodemailer.createTransport({
       host,
-      port: Number.parseInt(process.env.SMTP_PORT || '587', 10),
-      secure: process.env.SMTP_PORT === '465',
-      auth: process.env.SMTP_USER
-        ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || '' }
-        : undefined,
+      port: Number.parseInt(smtpPort, 10),
+      secure: smtpPort === '465',
+      auth: smtpUser ? { user: smtpUser, pass: smtpPass } : undefined,
     });
 
     await transporter.sendMail({
@@ -59,7 +64,7 @@ async function deliverOnce(payload: EmailPayload): Promise<void> {
     return;
   }
 
-  const webappUrl = process.env.GOOGLE_SHEETS_WEBAPP_URL;
+  const webappUrl = cleanEnv(process.env.GOOGLE_SHEETS_WEBAPP_URL);
   if (webappUrl) {
     const res = await fetch(webappUrl, {
       method: 'POST',
@@ -70,7 +75,7 @@ async function deliverOnce(payload: EmailPayload): Promise<void> {
         subject: payload.subject,
         text: payload.text,
         html: payload.html,
-        secret: process.env.GOOGLE_SHEETS_WEBAPP_SECRET || '',
+        secret: cleanEnv(process.env.GOOGLE_SHEETS_WEBAPP_SECRET),
       }),
     });
     if (!res.ok) {
@@ -248,36 +253,9 @@ export async function sendPaymentConfirmationEmail(params: {
 
 export function isMailDeliveryConfigured(): boolean {
   return Boolean(
-    process.env.RESEND_API_KEY || process.env.SMTP_HOST || process.env.GOOGLE_SHEETS_WEBAPP_URL
+    cleanEnv(process.env.RESEND_API_KEY) ||
+      cleanEnv(process.env.SMTP_HOST) ||
+      cleanEnv(process.env.GOOGLE_SHEETS_WEBAPP_URL)
   );
-}
-
-export async function sendAdminOtpEmail(params: {
-  to: string;
-  fullName: string;
-  roleLabel: string;
-  code: string;
-}) {
-  return sendEmailIdempotent({
-    to: params.to,
-    subject: `Ayaschya 27 ${params.roleLabel} 6-Digit Sign-In Passcode`,
-    template: 'ADMIN_LOGIN_OTP',
-    text: [
-      `Hello ${params.fullName},`,
-      '',
-      `Your 6-digit authentication passcode for Ayaschya 27 ${params.roleLabel} login is: ${params.code}`,
-      '',
-      'This passcode expires in 5 minutes. Do not share it with anyone.',
-    ].join('\n'),
-    html: `<div style="font-family:sans-serif;background:#050A08;color:#F2F7F4;padding:24px;border-radius:12px;border:1px solid #22F08C;">
-      <p style="margin:0 0 6px;font-family:monospace;font-size:11px;letter-spacing:2px;color:#22F08C;">AYASCHYA 27 // GCETTS TEXAVISION 2K27</p>
-      <h2 style="margin:0 0 10px;color:#F2F7F4;">Admin Bunker Verification</h2>
-      <p style="margin:0 0 14px;color:#C2D4CA;">Hello <strong>${params.fullName}</strong> (${params.roleLabel}), use this 6-digit passcode to sign in:</p>
-      <div style="font-size:32px;font-weight:700;letter-spacing:8px;text-align:center;padding:16px;background:#0a1913;border:1px dashed #22F08C;border-radius:8px;color:#22F08C;">
-        ${params.code}
-      </div>
-      <p style="margin:14px 0 0;font-size:12px;color:#98ABA2;">This code expires in 5 minutes.</p>
-    </div>`,
-  });
 }
 

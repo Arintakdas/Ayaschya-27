@@ -1,18 +1,23 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import QRCode from 'qrcode';
 import {
   Banknote,
   CheckCircle2,
   Download,
   Gamepad2,
+  GraduationCap,
   LogOut,
   Mail,
   Plus,
   QrCode,
+  Receipt,
   Search,
   Settings,
+  Shield,
+  Sparkles,
   X,
 } from 'lucide-react';
 
@@ -32,6 +37,7 @@ interface AdminGame {
   minTeamSize: number;
   maxTeamSize: number;
   entryFeePaise: number;
+  registeredCount?: number;
 }
 
 export interface AdminStudentRow {
@@ -87,6 +93,23 @@ interface AddGamesReceipt {
 }
 
 type PaymentFilter = 'ALL' | 'PENDING' | 'PAID_CASH' | 'PAID_ONLINE';
+type AdminTab = 'students' | 'games' | 'desk';
+
+function formatInr(paise: number) {
+  const rupees = paise / 100;
+  return Number.isInteger(rupees) ? `₹${rupees}` : `₹${rupees.toFixed(2)}`;
+}
+
+function AyaschyaHexLogo() {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 shrink-0" aria-hidden="true">
+      <polygon points="32,3 58,18 58,46 32,61 6,46 6,18" fill="#0a1913" stroke="#22F08C" strokeWidth="2.5" />
+      <polygon points="32,10 51,21 51,43 32,54 13,43 13,21" stroke="#b8d4c4" strokeOpacity="0.45" strokeWidth="1.2" />
+      <path d="M20 43L32 16L44 43M24.5 34H39.5" stroke="#22F08C" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="32" cy="16" r="2.5" fill="#dff5e8" />
+    </svg>
+  );
+}
 
 export function AdminPortalClient({
   userName,
@@ -97,22 +120,32 @@ export function AdminPortalClient({
   totalRegistrations,
 }: AdminPortalClientProps) {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<AdminTab>('students');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<PaymentFilter>('ALL');
-  const [selectedStudentId, setSelectedStudentId] = useState<string>(students[0]?.id || '');
-  const [reference, setReference] = useState('');
-  const [showOnlineConfirm, setShowOnlineConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [statusMsg, setStatusMsg] = useState('');
 
-  // Add More Games under selected student
-  const [showAddGames, setShowAddGames] = useState(false);
+  // Modals: Add More Games OR Pay Pending Student
+  const [modalStudentId, setModalStudentId] = useState<string | null>(null);
+  const [pendingPayStudentId, setPendingPayStudentId] = useState<string | null>(null);
+
+  // Add More Games modal state
+  const [modalGameSearch, setModalGameSearch] = useState('');
   const [addGameIds, setAddGameIds] = useState<string[]>([]);
   const [addPayMethod, setAddPayMethod] = useState<'CASH' | 'ONLINE'>('CASH');
   const [addPayRef, setAddPayRef] = useState('');
+  const [dynamicQrDataUrl, setDynamicQrDataUrl] = useState('');
   const [addGamesError, setAddGamesError] = useState('');
   const [addGamesReceipt, setAddGamesReceipt] = useState<AddGamesReceipt | null>(null);
 
+  // Pending student payment state
+  const [pendingRef, setPendingRef] = useState('');
+  const [pendingMethod, setPendingMethod] = useState<'CASH' | 'ONLINE'>('CASH');
+  const [pendingQrDataUrl, setPendingQrDataUrl] = useState('');
+
+  const [busy, setBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
+
+  // Check-in, Schedule & Settings state
   const [ticketCode, setTicketCode] = useState('');
   const [checkinMsg, setCheckinMsg] = useState('');
   const [selectedGameId, setSelectedGameId] = useState(games[0]?.id || '');
@@ -125,6 +158,26 @@ export function AdminPortalClient({
   const [creditText, setCreditText] = useState(settings.credit_text);
   const [collegeAddress, setCollegeAddress] = useState(settings.college_address);
   const [qrVersion, setQrVersion] = useState(0);
+
+  // KPI Overview calculations
+  const overview = useMemo(() => {
+    let totalPaidPaise = 0;
+    let cashPaise = 0;
+    let qrPaise = 0;
+    for (const s of students) {
+      totalPaidPaise += s.paidTotalPaise;
+      if (s.method === 'CASH') cashPaise += s.paidTotalPaise;
+      if (s.method === 'ONLINE') qrPaise += s.paidTotalPaise;
+    }
+    return {
+      totalStudents: students.length,
+      totalGames: games.filter((g) => g.active).length,
+      totalRegistrations,
+      totalPaidPaise,
+      cashPaise,
+      qrPaise,
+    };
+  }, [students, games, totalRegistrations]);
 
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -143,18 +196,33 @@ export function AdminPortalClient({
     });
   }, [students, search, filter]);
 
-  const activeStudent =
-    students.find((s) => s.id === selectedStudentId) || filteredStudents[0] || null;
+  const modalStudent = useMemo(
+    () => students.find((s) => s.id === modalStudentId) || null,
+    [students, modalStudentId]
+  );
 
-  const availableGamesForStudent = useMemo(() => {
-    if (!activeStudent) return [];
-    const registeredIds = new Set(activeStudent.games.map((g) => g.gameId));
-    return games.filter((g) => g.active && !registeredIds.has(g.id));
-  }, [activeStudent, games]);
+  const pendingPayStudent = useMemo(
+    () => students.find((s) => s.id === pendingPayStudentId) || null,
+    [students, pendingPayStudentId]
+  );
+
+  const modalRegisteredGameIds = useMemo(
+    () => new Set((modalStudent?.games || []).map((g) => g.gameId)),
+    [modalStudent]
+  );
+
+  const modalFilteredGames = useMemo(() => {
+    const q = modalGameSearch.trim().toLowerCase();
+    return games.filter((g) => {
+      if (!g.active) return false;
+      if (!q) return true;
+      return g.name.toLowerCase().includes(q) || g.tagline.toLowerCase().includes(q);
+    });
+  }, [games, modalGameSearch]);
 
   const selectedAddGames = useMemo(
-    () => availableGamesForStudent.filter((g) => addGameIds.includes(g.id)),
-    [availableGamesForStudent, addGameIds]
+    () => games.filter((g) => addGameIds.includes(g.id)),
+    [games, addGameIds]
   );
 
   const addGamesSubtotalPaise = useMemo(
@@ -162,17 +230,62 @@ export function AdminPortalClient({
     [selectedAddGames]
   );
 
-  function selectStudent(id: string, openAddPanel = false) {
-    setSelectedStudentId(id);
-    setShowOnlineConfirm(false);
-    setShowAddGames(openAddPanel);
+  // Live scannable UPI QR code for Add More Games modal
+  useEffect(() => {
+    if (!modalStudent || addPayMethod !== 'ONLINE' || addGamesSubtotalPaise <= 0) {
+      setDynamicQrDataUrl('');
+      return;
+    }
+    const rupees = (addGamesSubtotalPaise / 100).toFixed(2);
+    const upiUrl = `upi://pay?pa=ayaschya27@gcetts&pn=Ayaschya%2027&am=${rupees}&cu=INR&tn=${encodeURIComponent(
+      `${modalStudent.name} Games`
+    )}`;
+    QRCode.toDataURL(upiUrl, {
+      width: 180,
+      margin: 2,
+      color: { dark: '#050A08', light: '#F2F7F4' },
+    })
+      .then(setDynamicQrDataUrl)
+      .catch(() => setDynamicQrDataUrl(''));
+  }, [modalStudent, addPayMethod, addGamesSubtotalPaise]);
+
+  // Live scannable UPI QR code for Pending Payment modal
+  useEffect(() => {
+    if (!pendingPayStudent || pendingMethod !== 'ONLINE' || pendingPayStudent.totalPaise <= 0) {
+      setPendingQrDataUrl('');
+      return;
+    }
+    const rupees = (pendingPayStudent.totalPaise / 100).toFixed(2);
+    const upiUrl = `upi://pay?pa=ayaschya27@gcetts&pn=Ayaschya%2027&am=${rupees}&cu=INR&tn=${encodeURIComponent(
+      `${pendingPayStudent.name} Fest`
+    )}`;
+    QRCode.toDataURL(upiUrl, {
+      width: 180,
+      margin: 2,
+      color: { dark: '#050A08', light: '#F2F7F4' },
+    })
+      .then(setPendingQrDataUrl)
+      .catch(() => setPendingQrDataUrl(''));
+  }, [pendingPayStudent, pendingMethod]);
+
+  function openAddGamesModal(studentId: string) {
+    setModalStudentId(studentId);
+    setModalGameSearch('');
     setAddGameIds([]);
+    setAddPayMethod('CASH');
     setAddPayRef('');
     setAddGamesError('');
     setAddGamesReceipt(null);
   }
 
+  function closeAddGamesModal() {
+    setModalStudentId(null);
+    setAddGamesReceipt(null);
+    setAddGamesError('');
+  }
+
   function toggleAddGame(gameId: string) {
+    if (modalRegisteredGameIds.has(gameId)) return;
     setAddGameIds((prev) =>
       prev.includes(gameId) ? prev.filter((id) => id !== gameId) : [...prev, gameId]
     );
@@ -180,7 +293,7 @@ export function AdminPortalClient({
 
   async function handleConfirmAddGames(e: React.FormEvent) {
     e.preventDefault();
-    if (!activeStudent || busy || addGameIds.length === 0) return;
+    if (!modalStudent || busy || addGameIds.length === 0) return;
 
     setBusy(true);
     setAddGamesError('');
@@ -191,7 +304,7 @@ export function AdminPortalClient({
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
         body: JSON.stringify({
-          studentId: activeStudent.id,
+          studentId: modalStudent.id,
           gameIds: addGameIds,
           method: addPayMethod,
           reference: addPayRef.trim() || undefined,
@@ -216,7 +329,7 @@ export function AdminPortalClient({
       setAddGameIds([]);
       setAddPayRef('');
       setStatusMsg(
-        `Registration successful for ${activeStudent.name} (${data.receiptNo}). Confirmation mail: ${data.emailStatus}.`
+        `Registration successful for ${modalStudent.name} (${data.receiptNo}). Confirmation mail: ${data.emailStatus}.`
       );
       router.refresh();
     } catch {
@@ -226,8 +339,9 @@ export function AdminPortalClient({
     }
   }
 
-  async function confirmPayment(method: 'CASH' | 'ONLINE') {
-    if (!activeStudent || busy) return;
+  async function confirmPendingPayment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pendingPayStudent || busy) return;
     setBusy(true);
     setStatusMsg('');
     try {
@@ -235,9 +349,9 @@ export function AdminPortalClient({
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
         body: JSON.stringify({
-          studentId: activeStudent.id,
-          method,
-          reference: reference.trim() || undefined,
+          studentId: pendingPayStudent.id,
+          method: pendingMethod,
+          reference: pendingRef.trim() || undefined,
         }),
       });
       const data = await res.json();
@@ -245,12 +359,12 @@ export function AdminPortalClient({
         setStatusMsg(data.error || 'Payment confirmation failed');
         return;
       }
-      setShowOnlineConfirm(false);
-      setReference('');
+      setPendingPayStudentId(null);
+      setPendingRef('');
       setStatusMsg(
         data.alreadyPaid
           ? 'Already confirmed — duplicate email prevented.'
-          : `Confirmed ${method} payment (${data.payment.receiptNo}). Email status: ${data.emailStatus}.`
+          : `Confirmed ${pendingMethod} payment (${data.payment.receiptNo}) for ${pendingPayStudent.name}. Confirmation mail: ${data.emailStatus}.`
       );
       router.refresh();
     } finally {
@@ -349,9 +463,7 @@ export function AdminPortalClient({
     });
     const data = await res.json();
     setCheckinMsg(
-      res.ok
-        ? `VERIFIED ML-DSA PASS: ${data.participant} (${data.game})`
-        : `REJECTED: ${data.error}`
+      res.ok ? `VERIFIED ML-DSA PASS: ${data.participant} (${data.game})` : `REJECTED: ${data.error}`
     );
   }
 
@@ -394,671 +506,874 @@ export function AdminPortalClient({
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-glow">
-            ADMIN PAYMENT DESK (MFA VERIFIED &bull; NO MASTER/PRICE CONTROLS)
-          </p>
-          <h1 className="font-sans text-3xl font-bold text-ink">Admin Portal — {userName}</h1>
-          <p className="font-mono text-xs text-muted">
-            Students: {students.length} &bull; Registrations: {totalRegistrations}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="inline-flex items-center gap-2 rounded border border-border bg-card px-4 py-2 font-mono text-xs text-ink"
-        >
-          <LogOut className="h-3.5 w-3.5" /> Sign Out
-        </button>
-      </div>
+    <div className="min-h-screen bg-[#050A08] text-[#F2F7F4]">
+      {/* Bunker Top Header */}
+      <header className="sticky top-0 z-30 border-b border-[rgba(34,240,140,0.18)] bg-[#050A08]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <AyaschyaHexLogo />
+            <div>
+              <div className="font-sans text-base font-bold tracking-tight text-[#F2F7F4]">
+                AYASCHYA <span className="text-[#22F08C]">27</span> {'//'} ADMIN DESK
+              </div>
+              <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#98ABA2]">
+                GCETTS &bull; TEXAVISION 2K27 &bull; STUDENT REGISTRATION &amp; TREASURY DESK
+              </div>
+            </div>
+          </div>
 
-      {statusMsg && (
-        <div role="status" className="rounded border border-glow/40 bg-card p-3 font-mono text-xs text-glow">
-          {statusMsg}
-        </div>
-      )}
-
-      {/* Students Table + Payment & Add More Games Desk */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <section className="rounded-[14px] border border-border bg-card p-5 lg:col-span-7 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="relative flex-1 min-w-[220px]">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted" />
-              <input
-                type="search"
-                aria-label="Search students by name, email, phone, college, or game"
-                placeholder="Search student, email, college, or game..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full rounded border border-border bg-bg py-2 pl-9 pr-3 text-sm text-ink"
-              />
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 rounded-xl border border-[rgba(34,240,140,0.2)] bg-[#08110D] px-3 py-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[rgba(34,240,140,0.4)] bg-[rgba(34,240,140,0.12)] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#22F08C]">
+                <Shield className="h-3 w-3" /> Normal Admin
+              </span>
+              <span className="text-xs font-semibold text-[#F2F7F4]">{userName}</span>
             </div>
             <button
               type="button"
-              onClick={exportFilteredCsv}
-              className="inline-flex items-center gap-1.5 rounded border border-glow/40 bg-bg px-3 py-2 font-mono text-xs text-glow hover:bg-glow hover:text-[#050A08]"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-3.5 py-2 font-mono text-xs font-semibold text-[#F2F7F4] transition-colors hover:border-[#22F08C] hover:text-[#22F08C]"
             >
-              <Download className="h-3.5 w-3.5" /> Export CSV
+              <LogOut className="h-3.5 w-3.5" /> Sign Out
             </button>
           </div>
+        </div>
+        <div className="hazard-stripe" aria-hidden="true" />
+      </header>
 
-          {/* Filter Tabs */}
-          <div className="flex flex-wrap gap-2 font-mono text-[11px]">
-            {(
-              [
-                { id: 'ALL', label: 'All' },
-                { id: 'PENDING', label: 'Pending' },
-                { id: 'PAID_CASH', label: 'Paid (cash)' },
-                { id: 'PAID_ONLINE', label: 'Paid (online)' },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setFilter(f.id)}
-                className={`rounded border px-3 py-1 uppercase ${
-                  filter === f.id
-                    ? 'border-glow bg-glow font-bold text-[#050A08]'
-                    : 'border-border bg-bg text-muted hover:text-ink'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 lg:px-8">
+        {statusMsg && (
+          <div
+            role="status"
+            className="flex items-center gap-2 rounded-xl border border-[rgba(34,240,140,0.45)] bg-[rgba(34,240,140,0.1)] p-3.5 font-mono text-xs text-[#22F08C]"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{statusMsg}</span>
           </div>
+        )}
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-border font-mono uppercase text-muted">
-                <tr>
-                  <th className="py-2 pr-3">Student Info</th>
-                  <th className="py-2 pr-3">Registered Games</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 pr-3 text-right">Paid</th>
-                  <th className="py-2 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredStudents.map((s) => (
-                  <tr
-                    key={s.id}
-                    onClick={() => selectStudent(s.id)}
-                    className={`cursor-pointer transition-colors hover:bg-bg/70 ${
-                      activeStudent?.id === s.id ? 'bg-bg/90' : ''
-                    }`}
-                  >
-                    <td className="py-2.5 pr-3 align-top">
-                      <div className="font-medium text-ink">{s.name}</div>
-                      <div className="text-[11px] text-muted">{s.email}</div>
-                      <div className="font-mono text-[11px] text-muted">{s.phone}</div>
-                      <div className="text-[11px] text-silver-green">
-                        {s.college ? `${s.college} • ` : ''}
-                        {s.department} / {s.year}
-                      </div>
-                    </td>
-                    <td className="py-2.5 pr-3 align-top">
-                      {s.games.length === 0 ? (
-                        <span className="text-[11px] text-muted">None</span>
-                      ) : (
-                        <div className="flex flex-wrap gap-1 max-w-[220px]">
-                          {s.games.map((g) => (
-                            <span
-                              key={g.ticketCode}
-                              className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
-                                g.paymentStatus === 'PAID' || g.paymentStatus === 'FREE'
-                                  ? 'border border-glow/30 bg-glow/10 text-glow'
-                                  : 'border border-border bg-bg text-silver-green'
-                              }`}
-                            >
-                              {g.name}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-3 align-top font-mono">
-                      <span
-                        className={`rounded px-2 py-0.5 text-[10px] ${
-                          s.status === 'PAID'
-                            ? 'bg-glow/20 text-glow'
-                            : 'border border-border text-silver-green'
-                        }`}
-                      >
-                        {s.status === 'PAID' ? `PAID (${s.method})` : s.status}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-3 align-top text-right font-mono font-bold text-ink">
-                      <div className="text-glow">INR {(s.paidTotalPaise / 100).toFixed(2)}</div>
-                      {s.totalPaise > s.paidTotalPaise && (
-                        <div className="text-[10px] font-normal text-muted">
-                          of {(s.totalPaise / 100).toFixed(2)}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-2.5 align-top text-right">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          selectStudent(s.id, true);
-                        }}
-                        className="inline-flex items-center gap-1 rounded border border-glow/50 bg-glow/10 px-2 py-1 font-mono text-[10px] font-bold uppercase text-glow hover:bg-glow hover:text-[#050A08]"
-                      >
-                        <Plus className="h-3 w-3" /> Add Games
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {filteredStudents.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="py-6 text-center text-muted">
-                      No matching students found.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+        {/* 4 Glowing Overview Stat Cards */}
+        <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-[14px] border border-[rgba(34,240,140,0.35)] bg-[#08110D]/90 p-5">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#98ABA2]">
+              Registered Students
+            </span>
+            <p className="mt-1.5 font-sans text-3xl font-bold text-[#F2F7F4]">{overview.totalStudents}</p>
+            <span className="text-xs text-[#98ABA2]">Active participants</span>
+          </div>
+          <div className="rounded-[14px] border border-[rgba(34,240,140,0.18)] bg-[#08110D]/90 p-5">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#98ABA2]">
+              Total Game Entries
+            </span>
+            <p className="mt-1.5 font-sans text-3xl font-bold text-[#F2F7F4]">{overview.totalRegistrations}</p>
+            <span className="text-xs text-[#98ABA2]">Across {overview.totalGames} arenas</span>
+          </div>
+          <div className="rounded-[14px] border border-[rgba(34,240,140,0.35)] bg-[#08110D]/90 p-5">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#98ABA2]">
+              Total Amount Paid
+            </span>
+            <p className="mt-1.5 font-mono text-3xl font-bold text-[#22F08C]">
+              {formatInr(overview.totalPaidPaise)}
+            </p>
+            <span className="text-xs text-[#98ABA2]">Verified desk collections</span>
+          </div>
+          <div className="rounded-[14px] border border-[rgba(34,240,140,0.18)] bg-[#08110D]/90 p-5">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#98ABA2]">
+              Cash vs QR / Online
+            </span>
+            <p className="mt-2 font-mono text-xl font-bold text-[#F2F7F4]">
+              {formatInr(overview.cashPaise)} <span className="text-[#98ABA2]">/</span>{' '}
+              <span className="text-[#22F08C]">{formatInr(overview.qrPaise)}</span>
+            </p>
+            <span className="text-xs text-[#98ABA2]">Cash &bull; QR Split</span>
           </div>
         </section>
 
-        {/* Student Detail, Add More Games & Payment Panel */}
-        <section className="rounded-[14px] border border-border bg-card p-6 lg:col-span-5 space-y-5">
-          {!activeStudent ? (
-            <p className="text-sm text-muted">
-              Select a student from the table to view details, add more games, and confirm payment.
-            </p>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
-                <div>
-                  <p className="font-mono text-[11px] uppercase text-glow">STUDENT DETAIL</p>
-                  <h2 className="font-sans text-xl font-bold text-ink">{activeStudent.name}</h2>
-                  <p className="font-mono text-xs text-muted">
-                    {activeStudent.email} &bull; {activeStudent.phone}
-                  </p>
-                  <p className="text-xs text-silver-green">
-                    {activeStudent.college ? `${activeStudent.college} • ` : ''}
-                    {activeStudent.department} &bull; {activeStudent.year}
-                  </p>
+        {/* Tab Switcher */}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('students')}
+            className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider transition-all ${
+              activeTab === 'students'
+                ? 'border-[#22F08C] bg-[#22F08C] text-[#050A08]'
+                : 'border-[rgba(34,240,140,0.2)] bg-[#08110D] text-[#C2D4CA] hover:border-[#22F08C]'
+            }`}
+          >
+            <GraduationCap className="h-4 w-4" /> Students &amp; Registrations
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('games')}
+            className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider transition-all ${
+              activeTab === 'games'
+                ? 'border-[#22F08C] bg-[#22F08C] text-[#050A08]'
+                : 'border-[rgba(34,240,140,0.2)] bg-[#08110D] text-[#C2D4CA] hover:border-[#22F08C]'
+            }`}
+          >
+            <Gamepad2 className="h-4 w-4" /> {games.length} Games Roster
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('desk')}
+            className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider transition-all ${
+              activeTab === 'desk'
+                ? 'border-[#22F08C] bg-[#22F08C] text-[#050A08]'
+                : 'border-[rgba(34,240,140,0.2)] bg-[#08110D] text-[#C2D4CA] hover:border-[#22F08C]'
+            }`}
+          >
+            <QrCode className="h-4 w-4" /> Check-In &amp; Settings
+          </button>
+        </div>
+
+        {/* TAB 1: STUDENTS & REGISTRATIONS LEDGER */}
+        {activeTab === 'students' && (
+          <section className="rounded-[14px] border border-[rgba(34,240,140,0.22)] bg-[#08110D]/90 p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#22F08C]">
+                  SECTOR 01 // PARTICIPANT LEDGER
+                </span>
+                <h2 className="mt-1 font-sans text-xl font-bold text-[#F2F7F4]">
+                  Students, Registered Games &amp; Total Amount Paid ({filteredStudents.length})
+                </h2>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#98ABA2]" />
+                  <input
+                    type="search"
+                    aria-label="Search students"
+                    placeholder="Search student, email, college, game..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="w-64 rounded-lg border border-[rgba(34,240,140,0.22)] bg-[#050A08] py-2 pl-9 pr-3 text-xs text-[#F2F7F4] placeholder:text-[#98ABA2]/70 focus:border-[#22F08C] focus:outline-none"
+                  />
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowAddGames((v) => !v);
-                    setAddGamesError('');
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-glow bg-glow/15 px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-glow hover:bg-glow hover:text-[#050A08]"
+                  onClick={exportFilteredCsv}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(34,240,140,0.35)] bg-[#050A08] px-3.5 py-2 font-mono text-xs font-semibold text-[#22F08C] hover:bg-[#22F08C] hover:text-[#050A08]"
                 >
-                  {showAddGames ? (
-                    <>
-                      <X className="h-3.5 w-3.5" /> Close Add Games
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="h-3.5 w-3.5" /> Add More Games
-                    </>
+                  <Download className="h-3.5 w-3.5" /> Export CSV
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2 font-mono text-[11px]">
+              {(
+                [
+                  { id: 'ALL', label: 'All Students' },
+                  { id: 'PENDING', label: 'Pending Payment' },
+                  { id: 'PAID_CASH', label: 'Paid (Cash)' },
+                  { id: 'PAID_ONLINE', label: 'Paid (QR / Online)' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setFilter(f.id)}
+                  className={`rounded-md border px-3 py-1 uppercase transition-colors ${
+                    filter === f.id
+                      ? 'border-[#22F08C] bg-[#22F08C] font-bold text-[#050A08]'
+                      : 'border-[rgba(34,240,140,0.2)] bg-[#050A08] text-[#98ABA2] hover:text-[#F2F7F4]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[rgba(34,240,140,0.18)] font-mono text-[11px] uppercase tracking-wider text-[#22F08C]">
+                  <tr>
+                    <th className="py-3 pr-4">Student Info</th>
+                    <th className="py-3 pr-4">College &amp; Dept</th>
+                    <th className="py-3 pr-4">Registered Games</th>
+                    <th className="py-3 pr-4">Total Paid</th>
+                    <th className="py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[rgba(34,240,140,0.12)]">
+                  {filteredStudents.map((s) => (
+                    <tr key={s.id} className="transition-colors hover:bg-[#050A08]/60">
+                      <td className="py-3.5 pr-4 align-top">
+                        <div className="font-sans text-sm font-bold text-[#F2F7F4]">{s.name}</div>
+                        <div className="text-xs text-[#98ABA2]">{s.email}</div>
+                        <div className="font-mono text-[11px] text-[#98ABA2]">{s.phone}</div>
+                        {s.receiptNo && (
+                          <div className="mt-1 font-mono text-[10px] text-[#22F08C]">
+                            {s.receiptNo} {s.method ? `• ${s.method === 'ONLINE' ? 'QR' : 'CASH'}` : ''}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 pr-4 align-top">
+                        <div className="font-medium text-[#F2F7F4]">{s.college || 'GCETTS'}</div>
+                        <div className="text-xs text-[#C2D4CA]">
+                          {s.department} &bull; {s.year}
+                        </div>
+                        <span
+                          className={`mt-1.5 inline-block rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                            s.status === 'PAID'
+                              ? 'bg-[rgba(34,240,140,0.16)] text-[#22F08C]'
+                              : 'border border-[rgba(245,158,11,0.4)] bg-[rgba(245,158,11,0.12)] text-[#fcd34d]'
+                          }`}
+                        >
+                          {s.status === 'PAID' ? `PAID (${s.method === 'ONLINE' ? 'QR' : 'CASH'})` : s.status}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 pr-4 align-top">
+                        {s.games.length === 0 ? (
+                          <span className="text-xs text-[#98ABA2]">No games registered yet</span>
+                        ) : (
+                          <div className="flex max-w-md flex-wrap gap-1.5">
+                            {s.games.map((g) => (
+                              <span
+                                key={g.ticketCode}
+                                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] ${
+                                  g.paymentStatus === 'PAID' || g.paymentStatus === 'FREE'
+                                    ? 'border-[rgba(34,240,140,0.3)] bg-[#050A08] text-[#F2F7F4]'
+                                    : 'border-[rgba(245,158,11,0.35)] bg-[#050A08] text-[#fcd34d]'
+                                }`}
+                              >
+                                <span>{g.name}</span>
+                                <span className="font-mono text-[#C2D4CA]">{formatInr(g.pricePaise)}</span>
+                                <span
+                                  className={`rounded px-1 py-0.5 font-mono text-[9px] font-bold uppercase ${
+                                    g.paymentStatus === 'PAID' || g.paymentStatus === 'FREE'
+                                      ? 'bg-[rgba(34,240,140,0.16)] text-[#22F08C]'
+                                      : 'bg-[rgba(245,158,11,0.16)] text-[#fcd34d]'
+                                  }`}
+                                >
+                                  {g.paymentStatus}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 pr-4 align-top">
+                        <div className="font-mono text-base font-bold text-[#22F08C]">
+                          {formatInr(s.paidTotalPaise)}
+                        </div>
+                        <div className="text-[11px] text-[#98ABA2]">{s.games.length} games</div>
+                        {s.totalPaise > s.paidTotalPaise && (
+                          <div className="font-mono text-[10px] text-[#fcd34d]">
+                            Pending: {formatInr(s.totalPaise - s.paidTotalPaise)}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 align-top text-right">
+                        <div className="flex flex-col items-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openAddGamesModal(s.id)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(34,240,140,0.5)] bg-[rgba(34,240,140,0.12)] px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-[#22F08C] transition-all hover:bg-[#22F08C] hover:text-[#050A08]"
+                          >
+                            <Plus className="h-3.5 w-3.5" /> Add Games
+                          </button>
+
+                          {s.status === 'PENDING' && s.games.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPendingPayStudentId(s.id);
+                                setPendingMethod('CASH');
+                                setPendingRef('');
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[rgba(245,158,11,0.45)] bg-[rgba(245,158,11,0.12)] px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[#fcd34d] hover:bg-[#f59e0b] hover:text-[#050A08]"
+                            >
+                              Pay Pending
+                            </button>
+                          )}
+
+                          {s.status === 'PAID' && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleResendEmail(s.id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[rgba(34,240,140,0.2)] px-2.5 py-1 font-mono text-[10px] text-[#C2D4CA] hover:border-[#22F08C] hover:text-[#22F08C]"
+                            >
+                              <Mail className="h-3 w-3" /> Resend Mail
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredStudents.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-sm text-[#98ABA2]">
+                        No matching students found.
+                      </td>
+                    </tr>
                   )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {/* TAB 2: 19 GAMES ROSTER & SCHEDULE */}
+        {activeTab === 'games' && (
+          <section className="space-y-6">
+            <div className="rounded-[14px] border border-[rgba(34,240,140,0.22)] bg-[#08110D]/90 p-6 space-y-4">
+              <div>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#22F08C]">
+                  SECTOR 02 // COMPETITION ROSTER
+                </span>
+                <h2 className="mt-1 font-sans text-xl font-bold text-[#F2F7F4]">
+                  Ayaschya 27 — All {games.length} Games &amp; Entry Fees
+                </h2>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                {games.map((g) => (
+                  <div
+                    key={g.id}
+                    className="rounded-xl border border-[rgba(34,240,140,0.18)] bg-[#050A08]/80 p-4 flex flex-col justify-between gap-2"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between font-mono text-[11px]">
+                        <span className="uppercase text-[#22F08C]">
+                          {g.minTeamSize === g.maxTeamSize
+                            ? g.minTeamSize === 1
+                              ? 'Solo'
+                              : `${g.minTeamSize} Players`
+                            : `${g.minTeamSize}-${g.maxTeamSize} Players`}
+                        </span>
+                        <span className="font-bold text-[#F2F7F4]">{formatInr(g.entryFeePaise)}</span>
+                      </div>
+                      <h3 className="mt-1.5 font-sans text-base font-bold text-[#F2F7F4]">{g.name}</h3>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-[rgba(34,240,140,0.12)] pt-2 font-mono text-[11px] text-[#98ABA2]">
+                      <span>{g.venue || 'Venue TBA'}</span>
+                      <span className="text-[#22F08C]">{g.registeredCount ?? 0} registered</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-[14px] border border-[rgba(34,240,140,0.22)] bg-[#08110D]/90 p-6 space-y-4">
+              <h3 className="font-sans text-lg font-bold text-[#F2F7F4]">Edit Game Venue / Time / Date</h3>
+              <form onSubmit={handleSaveGameSchedule} className="space-y-3">
+                <select
+                  value={selectedGameId}
+                  onChange={(e) => {
+                    const g = games.find((item) => item.id === e.target.value);
+                    setSelectedGameId(e.target.value);
+                    setVenue(g?.venue || '');
+                    setTime(g?.time || '');
+                    setDate(g?.date || '');
+                  }}
+                  className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-sm text-[#F2F7F4]"
+                >
+                  {games.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <input
+                    placeholder="Venue (blank = TBA)"
+                    value={venue}
+                    onChange={(e) => setVenue(e.target.value)}
+                    className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                  <input
+                    placeholder="Time (blank = TBA)"
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                    className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                  <input
+                    placeholder="Date (blank = TBA)"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#22F08C] px-5 py-2 font-mono text-xs font-bold uppercase text-[#050A08]"
+                >
+                  Save Game Details
+                </button>
+              </form>
+            </div>
+          </section>
+        )}
+
+        {/* TAB 3: QR CHECK-IN & SITE SETTINGS */}
+        {activeTab === 'desk' && (
+          <section className="grid gap-6 lg:grid-cols-2">
+            <div className="rounded-[14px] border border-[rgba(34,240,140,0.22)] bg-[#08110D]/90 p-6 space-y-4">
+              <div className="flex items-center gap-2">
+                <QrCode className="h-5 w-5 text-[#22F08C]" />
+                <h2 className="font-sans text-xl font-bold text-[#F2F7F4]">ML-DSA QR Check-In</h2>
+              </div>
+              <form onSubmit={handleCheckin} className="space-y-3">
+                <input
+                  required
+                  placeholder="AY27-..."
+                  value={ticketCode}
+                  onChange={(e) => setTicketCode(e.target.value)}
+                  className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2.5 font-mono text-sm text-[#F2F7F4]"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#22F08C] px-5 py-2.5 font-mono text-xs font-bold uppercase text-[#050A08]"
+                >
+                  <CheckCircle2 className="h-4 w-4" /> Verify &amp; Check In
+                </button>
+              </form>
+              {checkinMsg && <p className="font-mono text-xs text-[#C2D4CA]">{checkinMsg}</p>}
+            </div>
+
+            <div className="rounded-[14px] border border-[rgba(34,240,140,0.22)] bg-[#08110D]/90 p-6 space-y-4">
+              <div className="flex items-center gap-2">
+                <Settings className="h-5 w-5 text-[#22F08C]" />
+                <h2 className="font-sans text-xl font-bold text-[#F2F7F4]">
+                  Footer, Copyright &amp; Payment QR Settings
+                </h2>
+              </div>
+              <form onSubmit={handleSaveSettings} className="space-y-3">
+                <div>
+                  <label className="mb-1 block font-mono text-[11px] uppercase text-[#98ABA2]">
+                    Copyright Holder
+                  </label>
+                  <input
+                    value={copyrightHolder}
+                    onChange={(e) => setCopyrightHolder(e.target.value)}
+                    className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[11px] uppercase text-[#98ABA2]">
+                    Credit Text
+                  </label>
+                  <input
+                    value={creditText}
+                    onChange={(e) => setCreditText(e.target.value)}
+                    className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-[11px] uppercase text-[#98ABA2]">
+                    College Address
+                  </label>
+                  <input
+                    value={collegeAddress}
+                    onChange={(e) => setCollegeAddress(e.target.value)}
+                    className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#22F08C] px-5 py-2 font-mono text-xs font-bold uppercase text-[#050A08]"
+                  >
+                    Update Site Settings
+                  </button>
+                  <label className="cursor-pointer rounded-lg border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-3.5 py-2 font-mono text-xs text-[#C2D4CA] hover:border-[#22F08C]">
+                    Replace /public/payment-qr.png
+                    <input type="file" accept="image/png" onChange={handleQrUpload} className="sr-only" />
+                  </label>
+                </div>
+              </form>
+            </div>
+          </section>
+        )}
+      </main>
+
+      {/* ADD MORE GAMES + CASH / QR PAYMENT MODAL */}
+      {modalStudent && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-games-modal-title"
+        >
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[rgba(34,240,140,0.4)] bg-[#07110D] p-6 shadow-2xl space-y-5">
+            <div className="flex items-start justify-between gap-4 border-b border-[rgba(34,240,140,0.16)] pb-4">
+              <div>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#22F08C]">
+                  SECTOR // EVENT REGISTRATION DESK
+                </span>
+                <h2 id="add-games-modal-title" className="mt-1 font-sans text-xl font-bold text-[#F2F7F4]">
+                  {addGamesReceipt ? 'Registration Successful!' : `Add More Games — ${modalStudent.name}`}
+                </h2>
+                <p className="text-xs text-[#98ABA2]">
+                  {modalStudent.email} &bull; {modalStudent.phone} &bull; Paid so far:{' '}
+                  <strong className="font-mono text-[#22F08C]">
+                    {formatInr(addGamesReceipt ? addGamesReceipt.totalPaidPaise : modalStudent.paidTotalPaise)}
+                  </strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeAddGamesModal}
+                aria-label="Close modal"
+                className="rounded-lg border border-[rgba(34,240,140,0.2)] p-2 text-[#98ABA2] hover:border-[#22F08C] hover:text-[#22F08C]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {addGamesReceipt ? (
+              <div className="space-y-4">
+                <div className="flex items-center gap-4 rounded-xl border border-[rgba(34,240,140,0.4)] bg-[rgba(34,240,140,0.1)] p-4">
+                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[rgba(34,240,140,0.18)] text-[#22F08C]">
+                    <CheckCircle2 className="h-7 w-7" />
+                  </div>
+                  <div>
+                    <h3 className="font-sans text-lg font-bold text-[#22F08C]">Registration Successful!</h3>
+                    <p className="text-xs text-[#C2D4CA]">
+                      Added <strong>{addGamesReceipt.addedGames.length}</strong> game
+                      {addGamesReceipt.addedGames.length > 1 ? 's' : ''} under{' '}
+                      <strong>{modalStudent.name}</strong> via{' '}
+                      <strong>{addGamesReceipt.method === 'ONLINE' ? 'QR / ONLINE' : 'CASH'}</strong>.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 rounded-xl border border-[rgba(34,240,140,0.2)] bg-[#050A08] p-4 sm:grid-cols-4">
+                  <div>
+                    <span className="font-mono text-[10px] uppercase text-[#98ABA2]">Receipt ID</span>
+                    <p className="mt-1 font-mono text-xs font-bold text-[#F2F7F4]">
+                      {addGamesReceipt.receiptNo}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="font-mono text-[10px] uppercase text-[#98ABA2]">Payment Ref</span>
+                    <p className="mt-1 font-mono text-xs text-[#F2F7F4]">
+                      {addGamesReceipt.reference || 'Desk Confirmed'}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="font-mono text-[10px] uppercase text-[#98ABA2]">Paid Now</span>
+                    <p className="mt-1 font-mono text-sm font-bold text-[#22F08C]">
+                      {formatInr(addGamesReceipt.addedPaise)}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="font-mono text-[10px] uppercase text-[#98ABA2]">Total Paid</span>
+                    <p className="mt-1 font-mono text-sm font-bold text-[#22F08C]">
+                      {formatInr(addGamesReceipt.totalPaidPaise)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <span className="font-mono text-[10px] uppercase text-[#98ABA2]">
+                    Newly Registered Games &amp; ML-DSA Pass Codes
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {addGamesReceipt.addedGames.map((g) => (
+                      <span
+                        key={g.ticketCode}
+                        className="rounded-lg border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-3 py-1.5 font-mono text-xs text-[#F2F7F4]"
+                      >
+                        {g.name} ({formatInr(g.pricePaise)}) &bull;{' '}
+                        <span className="text-[#22F08C]">{g.ticketCode}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 rounded-xl border border-dashed border-[rgba(34,240,140,0.45)] bg-[#050A08] p-4 font-mono text-xs text-[#22F08C]">
+                  <Mail className="h-4 w-4 shrink-0" />
+                  <span>
+                    Confirmation mail sent to <strong>{addGamesReceipt.studentEmail}</strong> (Status:{' '}
+                    <strong>{addGamesReceipt.emailStatus}</strong>)
+                  </span>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={closeAddGamesModal}
+                    className="rounded-xl bg-[#22F08C] px-5 py-2.5 font-mono text-xs font-bold uppercase text-[#050A08]"
+                  >
+                    Done &amp; Return to Students
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleConfirmAddGames} className="space-y-4">
+                {addGamesError && (
+                  <div className="rounded-lg border border-red-500/50 bg-red-950/40 p-3 font-mono text-xs text-red-200">
+                    {addGamesError}
+                  </div>
+                )}
+
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#98ABA2]" />
+                  <input
+                    type="search"
+                    placeholder="Filter games..."
+                    value={modalGameSearch}
+                    onChange={(e) => setModalGameSearch(e.target.value)}
+                    className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] py-2 pl-9 pr-3 text-xs text-[#F2F7F4]"
+                  />
+                </div>
+
+                <div className="grid max-h-64 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2 md:grid-cols-3">
+                  {modalFilteredGames.map((game) => {
+                    const isRegistered = modalRegisteredGameIds.has(game.id);
+                    const isSelected = addGameIds.includes(game.id);
+                    return (
+                      <button
+                        key={game.id}
+                        type="button"
+                        disabled={isRegistered}
+                        onClick={() => toggleAddGame(game.id)}
+                        className={`flex flex-col justify-between gap-2 rounded-xl border p-3 text-left transition-all ${
+                          isRegistered
+                            ? 'cursor-not-allowed border-[rgba(34,240,140,0.1)] bg-[#050A08]/40 opacity-45'
+                            : isSelected
+                              ? 'border-[#22F08C] bg-[rgba(34,240,140,0.14)] shadow-[0_0_16px_rgba(34,240,140,0.16)]'
+                              : 'border-[rgba(34,240,140,0.18)] bg-[#050A08] hover:border-[#22F08C]'
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between font-mono text-[10px]">
+                          <span className="uppercase text-[#22F08C]">
+                            {game.minTeamSize === game.maxTeamSize
+                              ? game.minTeamSize === 1
+                                ? 'Solo'
+                                : `${game.minTeamSize}P`
+                              : `${game.minTeamSize}-${game.maxTeamSize}P`}
+                          </span>
+                          <span className="font-bold text-[#F2F7F4]">{formatInr(game.entryFeePaise)}</span>
+                        </div>
+                        <strong className="text-sm text-[#F2F7F4]">{game.name}</strong>
+                        <span className="font-mono text-[10px] text-[#98ABA2]">
+                          {isRegistered ? 'Already Registered' : isSelected ? 'Selected ✓' : '+ Add Game'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Payment Method: Cash or QR */}
+                <div className="grid gap-4 rounded-xl border border-[rgba(34,240,140,0.2)] bg-[#050A08]/85 p-4 md:grid-cols-[1fr_auto]">
+                  <div className="space-y-3">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#98ABA2]">
+                      Select Payment Option
+                    </span>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setAddPayMethod('CASH')}
+                        className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all ${
+                          addPayMethod === 'CASH'
+                            ? 'border-[#22F08C] bg-[rgba(34,240,140,0.14)] text-[#22F08C]'
+                            : 'border-[rgba(34,240,140,0.18)] bg-[#07110D] text-[#F2F7F4]'
+                        }`}
+                      >
+                        <Banknote className="h-5 w-5 shrink-0" />
+                        <div>
+                          <div className="text-xs font-bold">Pay by Cash</div>
+                          <div className="text-[11px] text-[#98ABA2]">Collect at desk</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setAddPayMethod('ONLINE')}
+                        className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all ${
+                          addPayMethod === 'ONLINE'
+                            ? 'border-[#22F08C] bg-[rgba(34,240,140,0.14)] text-[#22F08C]'
+                            : 'border-[rgba(34,240,140,0.18)] bg-[#07110D] text-[#F2F7F4]'
+                        }`}
+                      >
+                        <QrCode className="h-5 w-5 shrink-0" />
+                        <div>
+                          <div className="text-xs font-bold">Pay by QR</div>
+                          <div className="text-[11px] text-[#98ABA2]">Scan UPI QR code</div>
+                        </div>
+                      </button>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block font-mono text-[10px] uppercase text-[#98ABA2]">
+                        {addPayMethod === 'ONLINE'
+                          ? 'UPI Transaction / UTR Reference (Optional)'
+                          : 'Cash Slip / Desk Note (Optional)'}
+                      </label>
+                      <input
+                        value={addPayRef}
+                        onChange={(e) => setAddPayRef(e.target.value)}
+                        placeholder={addPayMethod === 'ONLINE' ? 'e.g. UTR 41892031982' : 'e.g. Desk Counter #1'}
+                        className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#07110D] px-3 py-2 text-xs text-[#F2F7F4]"
+                      />
+                    </div>
+                  </div>
+
+                  {addPayMethod === 'ONLINE' && (
+                    <div className="flex min-w-[180px] flex-col items-center justify-center gap-2 rounded-xl border border-[rgba(34,240,140,0.3)] bg-[#07110D] p-3">
+                      {addGamesSubtotalPaise > 0 && dynamicQrDataUrl ? (
+                        <>
+                          <img
+                            src={dynamicQrDataUrl}
+                            alt={`UPI QR for ${formatInr(addGamesSubtotalPaise)}`}
+                            className="h-36 w-36 rounded-lg"
+                          />
+                          <span className="font-mono text-[10px] text-[#22F08C]">
+                            SCAN TO PAY {formatInr(addGamesSubtotalPaise)}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <img
+                            src={`/payment-qr.png?v=${qrVersion}`}
+                            alt="Desk Payment QR"
+                            className="h-36 w-36 rounded-lg bg-white p-1"
+                          />
+                          <span className="font-mono text-[10px] text-[#98ABA2]">Select games for ₹ total</span>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[rgba(34,240,140,0.16)] pt-4">
+                  <div className="flex items-center gap-2 text-sm">
+                    <Receipt className="h-4 w-4 text-[#22F08C]" />
+                    <span>
+                      {selectedAddGames.length} game{selectedAddGames.length === 1 ? '' : 's'} selected &bull;
+                      Payable:{' '}
+                      <strong className="font-mono text-[#22F08C]">
+                        {formatInr(addGamesSubtotalPaise)}
+                      </strong>
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={closeAddGamesModal}
+                      className="rounded-lg border border-[rgba(34,240,140,0.25)] px-4 py-2 font-mono text-xs text-[#C2D4CA]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={busy || selectedAddGames.length === 0}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#22F08C] px-4 py-2 font-mono text-xs font-bold uppercase text-[#050A08] disabled:opacity-50"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      {busy
+                        ? 'Registering & Sending Mail...'
+                        : `Confirm ${addPayMethod === 'ONLINE' ? 'QR' : 'Cash'} & Register (${formatInr(addGamesSubtotalPaise)})`}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* PENDING STUDENT PAYMENT MODAL */}
+      {pendingPayStudent && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-[rgba(34,240,140,0.4)] bg-[#07110D] p-6 space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <span className="font-mono text-[10px] uppercase tracking-widest text-[#22F08C]">
+                  CONFIRM PENDING PAYMENT
+                </span>
+                <h2 className="mt-1 font-sans text-xl font-bold text-[#F2F7F4]">
+                  {pendingPayStudent.name}
+                </h2>
+                <p className="text-xs text-[#98ABA2]">
+                  Total Due:{' '}
+                  <strong className="font-mono text-[#22F08C]">
+                    {formatInr(pendingPayStudent.totalPaise)}
+                  </strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingPayStudentId(null)}
+                className="rounded-lg border border-[rgba(34,240,140,0.2)] p-2 text-[#98ABA2]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={confirmPendingPayment} className="space-y-4">
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPendingMethod('CASH')}
+                  className={`flex items-center justify-center gap-2 rounded-xl border py-2.5 font-mono text-xs font-bold uppercase ${
+                    pendingMethod === 'CASH'
+                      ? 'border-[#22F08C] bg-[#22F08C] text-[#050A08]'
+                      : 'border-[rgba(34,240,140,0.2)] bg-[#050A08] text-[#C2D4CA]'
+                  }`}
+                >
+                  <Banknote className="h-4 w-4" /> Pay by Cash
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingMethod('ONLINE')}
+                  className={`flex items-center justify-center gap-2 rounded-xl border py-2.5 font-mono text-xs font-bold uppercase ${
+                    pendingMethod === 'ONLINE'
+                      ? 'border-[#22F08C] bg-[#22F08C] text-[#050A08]'
+                      : 'border-[rgba(34,240,140,0.2)] bg-[#050A08] text-[#C2D4CA]'
+                  }`}
+                >
+                  <QrCode className="h-4 w-4" /> Pay by QR
                 </button>
               </div>
 
-              <div>
-                <h3 className="mb-2 font-mono text-xs uppercase text-muted">
-                  Registered Games ({activeStudent.games.length})
-                </h3>
-                {activeStudent.games.length === 0 ? (
-                  <p className="text-xs text-muted">No games registered yet.</p>
-                ) : (
-                  <ul className="space-y-1.5 text-xs">
-                    {activeStudent.games.map((g) => (
-                      <li key={g.ticketCode} className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-ink">{g.name}</span>
-                          <span
-                            className={`rounded px-1.5 py-0.5 font-mono text-[9px] uppercase ${
-                              g.paymentStatus === 'PAID' || g.paymentStatus === 'FREE'
-                                ? 'bg-glow/15 text-glow'
-                                : 'border border-border text-muted'
-                            }`}
-                          >
-                            {g.paymentStatus}
-                          </span>
-                        </div>
-                        <span className="font-mono text-silver-green">
-                          INR {(g.pricePaise / 100).toFixed(2)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div className="mt-3 space-y-1 border-t border-border pt-3 font-mono text-sm font-bold">
-                  <div className="flex justify-between">
-                    <span className="text-muted">TOTAL AMOUNT PAID</span>
-                    <span className="text-glow">
-                      INR {(activeStudent.paidTotalPaise / 100).toFixed(2)}
-                    </span>
-                  </div>
-                  {activeStudent.totalPaise > activeStudent.paidTotalPaise && (
-                    <div className="flex justify-between text-xs font-normal text-silver-green">
-                      <span>Pending Unpaid Games</span>
-                      <span>
-                        INR {((activeStudent.totalPaise - activeStudent.paidTotalPaise) / 100).toFixed(2)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Add More Games + Cash / QR Payment + Registration Successful + Mail Sent */}
-              {(showAddGames || addGamesReceipt) && (
-                <div className="space-y-4 rounded-lg border border-glow/40 bg-bg/90 p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Gamepad2 className="h-4 w-4 text-glow" />
-                      <h3 className="font-mono text-xs font-bold uppercase text-glow">
-                        Add More Games Under {activeStudent.name}
-                      </h3>
-                    </div>
-                  </div>
-
-                  {addGamesReceipt && (
-                    <div
-                      role="status"
-                      className="space-y-2 rounded-lg border border-glow bg-glow/10 p-3 font-mono text-xs"
-                    >
-                      <div className="flex items-center gap-2 font-bold text-glow">
-                        <CheckCircle2 className="h-4 w-4" />
-                        <span>Registration Successful!</span>
-                      </div>
-                      <p className="text-ink">
-                        Receipt: <strong>{addGamesReceipt.receiptNo}</strong> &bull; Method:{' '}
-                        <strong>
-                          {addGamesReceipt.method === 'ONLINE' ? 'QR / ONLINE' : 'CASH'}
-                        </strong>
-                        {addGamesReceipt.reference ? ` (${addGamesReceipt.reference})` : ''}
-                      </p>
-                      <ul className="space-y-1 text-[11px] text-silver-green">
-                        {addGamesReceipt.addedGames.map((ag) => (
-                          <li key={ag.ticketCode}>
-                            + {ag.name} — INR {(ag.pricePaise / 100).toFixed(2)} (Pass: {ag.ticketCode})
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="text-ink">
-                        Paid Now: <strong>INR {(addGamesReceipt.addedPaise / 100).toFixed(2)}</strong>{' '}
-                        &bull; Total Paid:{' '}
-                        <strong className="text-glow">
-                          INR {(addGamesReceipt.totalPaidPaise / 100).toFixed(2)}
-                        </strong>
-                      </p>
-                      <div className="flex items-center gap-1.5 border-t border-glow/25 pt-2 text-glow">
-                        <Mail className="h-3.5 w-3.5" />
-                        <span>
-                          Confirmation mail sent to <strong>{addGamesReceipt.studentEmail}</strong> (
-                          {addGamesReceipt.emailStatus})
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {showAddGames && (
-                    <form onSubmit={handleConfirmAddGames} className="space-y-4">
-                      {addGamesError && (
-                        <div className="rounded border border-red-500/50 bg-red-950/40 p-2 font-mono text-[11px] text-red-200">
-                          {addGamesError}
-                        </div>
-                      )}
-
-                      {availableGamesForStudent.length === 0 ? (
-                        <p className="font-mono text-xs text-muted">
-                          This student is already registered for all active games.
-                        </p>
-                      ) : (
-                        <>
-                          <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
-                            {availableGamesForStudent.map((g) => {
-                              const checked = addGameIds.includes(g.id);
-                              return (
-                                <label
-                                  key={g.id}
-                                  className={`flex cursor-pointer items-center justify-between rounded border px-3 py-2 text-xs transition-colors ${
-                                    checked
-                                      ? 'border-glow bg-glow/15 text-ink'
-                                      : 'border-border bg-card text-silver-green hover:border-glow/50'
-                                  }`}
-                                >
-                                  <div className="flex items-center gap-2">
-                                    <input
-                                      type="checkbox"
-                                      checked={checked}
-                                      onChange={() => toggleAddGame(g.id)}
-                                      className="accent-[#22F08C]"
-                                    />
-                                    <span className="font-medium">{g.name}</span>
-                                  </div>
-                                  <span className="font-mono text-glow">
-                                    INR {(g.entryFeePaise / 100).toFixed(2)}
-                                  </span>
-                                </label>
-                              );
-                            })}
-                          </div>
-
-                          <div className="flex items-center justify-between border-t border-border pt-2 font-mono text-xs">
-                            <span className="text-muted">
-                              Selected ({selectedAddGames.length}) Payable:
-                            </span>
-                            <span className="text-sm font-bold text-glow">
-                              INR {(addGamesSubtotalPaise / 100).toFixed(2)}
-                            </span>
-                          </div>
-
-                          {/* Payment Method Choice: Cash or QR */}
-                          <div className="grid grid-cols-2 gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setAddPayMethod('CASH')}
-                              className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 font-mono text-xs font-bold uppercase ${
-                                addPayMethod === 'CASH'
-                                  ? 'border-glow bg-glow text-[#050A08]'
-                                  : 'border-border bg-card text-muted hover:text-ink'
-                              }`}
-                            >
-                              <Banknote className="h-3.5 w-3.5" /> Pay by Cash
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setAddPayMethod('ONLINE')}
-                              className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 font-mono text-xs font-bold uppercase ${
-                                addPayMethod === 'ONLINE'
-                                  ? 'border-glow bg-glow text-[#050A08]'
-                                  : 'border-border bg-card text-muted hover:text-ink'
-                              }`}
-                            >
-                              <QrCode className="h-3.5 w-3.5" /> Pay by QR
-                            </button>
-                          </div>
-
-                          {addPayMethod === 'ONLINE' && (
-                            <div className="flex items-center gap-3 rounded border border-border bg-card p-3">
-                              <img
-                                src={`/payment-qr.png?v=${qrVersion}`}
-                                alt="Pay via QR"
-                                width={86}
-                                height={86}
-                                className="rounded border border-border bg-white p-1"
-                              />
-                              <div className="font-mono text-xs">
-                                <p className="text-[10px] uppercase text-muted">SCAN QR TO PAY</p>
-                                <p className="text-base font-bold text-glow">
-                                  INR {(addGamesSubtotalPaise / 100).toFixed(2)}
-                                </p>
-                              </div>
-                            </div>
-                          )}
-
-                          <div>
-                            <label
-                              htmlFor="add-pay-ref"
-                              className="mb-1 block font-mono text-[10px] uppercase text-muted"
-                            >
-                              {addPayMethod === 'ONLINE'
-                                ? 'QR / UTR Reference (Optional)'
-                                : 'Cash Slip / Note (Optional)'}
-                            </label>
-                            <input
-                              id="add-pay-ref"
-                              value={addPayRef}
-                              onChange={(e) => setAddPayRef(e.target.value)}
-                              placeholder={addPayMethod === 'ONLINE' ? 'UTR #...' : 'Cash desk note...'}
-                              className="w-full rounded border border-border bg-card px-3 py-1.5 text-xs text-ink"
-                            />
-                          </div>
-
-                          <button
-                            type="submit"
-                            disabled={busy || addGameIds.length === 0}
-                            className="w-full rounded-lg bg-glow py-2.5 font-mono text-xs font-bold uppercase text-[#050A08] disabled:opacity-50"
-                          >
-                            {busy
-                              ? 'Processing...'
-                              : `Confirm ${addPayMethod === 'ONLINE' ? 'QR' : 'Cash'} & Register (INR ${(addGamesSubtotalPaise / 100).toFixed(2)})`}
-                          </button>
-                        </>
-                      )}
-                    </form>
-                  )}
+              {pendingMethod === 'ONLINE' && (
+                <div className="flex flex-col items-center gap-2 rounded-xl border border-[rgba(34,240,140,0.25)] bg-[#050A08] p-4">
+                  <img
+                    src={pendingQrDataUrl || `/payment-qr.png?v=${qrVersion}`}
+                    alt="QR Payment"
+                    className="h-40 w-40 rounded-lg bg-white p-1"
+                  />
+                  <span className="font-mono text-xs text-[#22F08C]">
+                    Scan QR to Pay {formatInr(pendingPayStudent.totalPaise)}
+                  </span>
                 </div>
               )}
 
-              {activeStudent.status === 'PAID' ? (
-                <div className="space-y-3 rounded border border-glow/40 bg-bg p-4 font-mono text-xs">
-                  <p className="font-bold text-glow">
-                    PAID ({activeStudent.method}) &bull; {activeStudent.receiptNo}
-                  </p>
-                  {activeStudent.reference && <p className="text-muted">Ref: {activeStudent.reference}</p>}
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => handleResendEmail(activeStudent.id)}
-                    className="inline-flex items-center gap-1.5 rounded border border-border px-3 py-1.5 text-ink hover:border-glow"
-                  >
-                    <Mail className="h-3.5 w-3.5 text-glow" /> Resend email
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-4 border-t border-border pt-4">
-                  <div>
-                    <label htmlFor="pay-ref" className="mb-1 block font-mono text-[11px] uppercase text-muted">
-                      Transaction ID / Reference Note (Optional)
-                    </label>
-                    <input
-                      id="pay-ref"
-                      value={reference}
-                      onChange={(e) => setReference(e.target.value)}
-                      placeholder="UTR / Cash slip #..."
-                      className="w-full rounded border border-border bg-bg px-3 py-2 text-xs text-ink"
-                    />
-                  </div>
+              <input
+                value={pendingRef}
+                onChange={(e) => setPendingRef(e.target.value)}
+                placeholder="UTR / Cash slip reference (optional)"
+                className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+              />
 
-                  {/* Option A: CASH */}
-                  <button
-                    type="button"
-                    disabled={busy || activeStudent.games.length === 0}
-                    onClick={() => confirmPayment('CASH')}
-                    className="w-full rounded-lg bg-glow py-2.5 font-mono text-xs font-bold uppercase text-[#050A08] disabled:opacity-50"
-                  >
-                    Mark as paid (cash)
-                  </button>
-
-                  {/* Option B: ONLINE QR */}
-                  <div className="rounded-lg border border-border bg-bg p-4 space-y-3">
-                    <div className="flex items-center gap-4">
-                      <img
-                        src={`/payment-qr.png?v=${qrVersion}`}
-                        alt="Online Payment QR"
-                        width={110}
-                        height={110}
-                        className="rounded border border-border bg-white p-1"
-                      />
-                      <div>
-                        <p className="font-mono text-[11px] uppercase text-muted">ONLINE QR AMOUNT</p>
-                        <p className="font-mono text-lg font-bold text-glow">
-                          INR {(activeStudent.totalPaise / 100).toFixed(2)}
-                        </p>
-                      </div>
-                    </div>
-
-                    {!showOnlineConfirm ? (
-                      <button
-                        type="button"
-                        disabled={busy || activeStudent.games.length === 0}
-                        onClick={() => setShowOnlineConfirm(true)}
-                        className="w-full rounded-lg border border-glow/60 py-2 font-mono text-xs font-bold uppercase text-glow hover:bg-glow hover:text-[#050A08] disabled:opacity-50"
-                      >
-                        Payment done
-                      </button>
-                    ) : (
-                      <div role="dialog" aria-label="Confirm Online Payment" className="space-y-2 rounded border border-glow bg-card p-3">
-                        <p className="font-mono text-[11px] text-ink">
-                          Confirm student showed proof for INR {(activeStudent.totalPaise / 100).toFixed(2)}?
-                        </p>
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => confirmPayment('ONLINE')}
-                            className="flex-1 rounded bg-glow py-1.5 font-mono text-xs font-bold text-[#050A08]"
-                          >
-                            Confirm Online Paid
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowOnlineConfirm(false)}
-                            className="rounded border border-border px-3 py-1.5 font-mono text-xs text-muted"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      </div>
-
-      {/* QR Check-in + Game Schedule (no prices) */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-[14px] border border-border bg-card p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <QrCode className="h-5 w-5 text-glow" />
-            <h2 className="font-sans text-xl font-bold text-ink">ML-DSA QR Check-In</h2>
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full rounded-xl bg-[#22F08C] py-2.5 font-mono text-xs font-bold uppercase text-[#050A08]"
+              >
+                {busy
+                  ? 'Confirming...'
+                  : `Confirm ${pendingMethod === 'ONLINE' ? 'QR' : 'Cash'} Paid & Send Mail`}
+              </button>
+            </form>
           </div>
-          <form onSubmit={handleCheckin} className="space-y-3">
-            <input
-              required
-              placeholder="AY27-..."
-              value={ticketCode}
-              onChange={(e) => setTicketCode(e.target.value)}
-              className="w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm text-ink"
-            />
-            <button
-              type="submit"
-              className="inline-flex items-center gap-2 rounded-md bg-glow px-5 py-2 font-mono text-xs font-bold uppercase text-[#050A08]"
-            >
-              <CheckCircle2 className="h-4 w-4" /> Verify &amp; Check In
-            </button>
-          </form>
-          {checkinMsg && <p className="font-mono text-xs text-silver-green">{checkinMsg}</p>}
-        </section>
-
-        <section className="rounded-[14px] border border-border bg-card p-6 space-y-4">
-          <h2 className="font-sans text-xl font-bold text-ink">Edit Game Venue / Time / Date</h2>
-          <form onSubmit={handleSaveGameSchedule} className="space-y-3">
-            <select
-              value={selectedGameId}
-              onChange={(e) => {
-                const g = games.find((item) => item.id === e.target.value);
-                setSelectedGameId(e.target.value);
-                setVenue(g?.venue || '');
-                setTime(g?.time || '');
-                setDate(g?.date || '');
-              }}
-              className="w-full rounded border border-border bg-bg px-3 py-2 text-sm text-ink"
-            >
-              {games.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-            <div className="grid gap-2 sm:grid-cols-3">
-              <input
-                placeholder="Venue (blank = TBA)"
-                value={venue}
-                onChange={(e) => setVenue(e.target.value)}
-                className="rounded border border-border bg-bg px-3 py-2 text-xs text-ink"
-              />
-              <input
-                placeholder="Time (blank = TBA)"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className="rounded border border-border bg-bg px-3 py-2 text-xs text-ink"
-              />
-              <input
-                placeholder="Date (blank = TBA)"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="rounded border border-border bg-bg px-3 py-2 text-xs text-ink"
-              />
-            </div>
-            <button
-              type="submit"
-              className="rounded-md border border-glow bg-glow/15 px-5 py-2 font-mono text-xs font-bold uppercase text-glow"
-            >
-              Save Game Details
-            </button>
-          </form>
-        </section>
-      </div>
-
-      {/* Site Settings & Replace Payment QR */}
-      <section className="rounded-[14px] border border-border bg-card p-6 space-y-4">
-        <div className="flex items-center gap-2">
-          <Settings className="h-5 w-5 text-glow" />
-          <h2 className="font-sans text-xl font-bold text-ink">
-            Footer, Copyright &amp; Payment QR Settings
-          </h2>
         </div>
-        <form onSubmit={handleSaveSettings} className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label className="mb-1 block font-mono text-[11px] uppercase text-muted">
-              Copyright Holder
-            </label>
-            <input
-              value={copyrightHolder}
-              onChange={(e) => setCopyrightHolder(e.target.value)}
-              className="w-full rounded border border-border bg-bg px-3 py-2 text-xs text-ink"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block font-mono text-[11px] uppercase text-muted">
-              Credit Text
-            </label>
-            <input
-              value={creditText}
-              onChange={(e) => setCreditText(e.target.value)}
-              className="w-full rounded border border-border bg-bg px-3 py-2 text-xs text-ink"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block font-mono text-[11px] uppercase text-muted">
-              College Address
-            </label>
-            <input
-              value={collegeAddress}
-              onChange={(e) => setCollegeAddress(e.target.value)}
-              className="w-full rounded border border-border bg-bg px-3 py-2 text-xs text-ink"
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-4 sm:col-span-3">
-            <button
-              type="submit"
-              className="rounded-md bg-glow px-5 py-2 font-mono text-xs font-bold uppercase text-[#050A08]"
-            >
-              Update Site Settings
-            </button>
-            <label className="cursor-pointer rounded border border-border bg-bg px-4 py-2 font-mono text-xs text-silver-green hover:border-glow">
-              Replace /public/payment-qr.png
-              <input type="file" accept="image/png" onChange={handleQrUpload} className="sr-only" />
-            </label>
-          </div>
-        </form>
-      </section>
+      )}
     </div>
   );
 }

@@ -31,6 +31,16 @@ export default async function AdminPortalPage() {
   const gameById = new Map(games.map((g) => [g.id, g]));
   const paymentByStudent = new Map(allPayments.map((p) => [p.studentId, p]));
 
+  const regCountsByGame = new Map<string, number>();
+  for (const r of allRegs) {
+    regCountsByGame.set(r.gameId, (regCountsByGame.get(r.gameId) || 0) + 1);
+  }
+
+  const gamesWithCounts = games.map((g) => ({
+    ...g,
+    registeredCount: regCountsByGame.get(g.id) || 0,
+  }));
+
   const studentRows: AdminStudentRow[] = students.map((s) => {
     const regs = allRegs.filter((r) => r.userId === s.id);
     const pay = paymentByStudent.get(s.id) ?? null;
@@ -77,7 +87,7 @@ export default async function AdminPortalPage() {
     <AdminPortalClient
       userName={session.user.name}
       csrfToken={session.csrfToken}
-      games={games}
+      games={gamesWithCounts}
       students={studentRows}
       settings={settings}
       totalRegistrations={allRegs.length}

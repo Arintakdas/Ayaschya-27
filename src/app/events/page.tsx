@@ -85,7 +85,9 @@ export default async function EventsPage() {
                     </ul>
 
                     <h2 className="font-sans text-xl font-bold uppercase tracking-wide text-ink transition-colors duration-200 group-hover:text-glow">
-                      <Link href={`/events/${game.slug}`}>{game.name}</Link>
+                      <Link href={`/events/${game.slug}`} target="_blank" rel="noopener noreferrer">
+                        {game.name}
+                      </Link>
                     </h2>
 
                     <p className="mt-2.5 line-clamp-3 text-sm leading-relaxed text-muted">
@@ -105,6 +107,8 @@ export default async function EventsPage() {
                   <div className="mt-6">
                     <Link
                       href={`/events/${game.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="inline-block rounded border border-glow/50 bg-bg px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-glow transition-all duration-200 hover:bg-glow hover:text-[#040c09]"
                     >
                       MORE DETAILS...

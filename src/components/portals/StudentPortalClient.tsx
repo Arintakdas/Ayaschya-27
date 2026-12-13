@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
-import { Check, Download, Lock, LogOut, QrCode, Trash2 } from 'lucide-react';
+import { Camera, Check, Download, Lock, LogOut, QrCode, Trash2, User } from 'lucide-react';
 import { hybridEncryptMessage } from '@/lib/security/pq-crypto';
 
 interface GameOption {
@@ -35,7 +35,13 @@ interface PaymentInfo {
 }
 
 interface StudentPortalClientProps {
-  user: { id: string; name: string; email: string; emailVerified: string | null };
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    emailVerified: string | null;
+    avatarUrl?: string | null;
+  };
   csrfToken: string;
   games: GameOption[];
   registrations: RegistrationItem[];
@@ -65,6 +71,9 @@ export function StudentPortalClient({
   const [msgBody, setMsgBody] = useState('');
   const [feedback, setFeedback] = useState('');
   const [busy, setBusy] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl ?? null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const statusLabel = isPaid
     ? 'Paid'
@@ -163,6 +172,94 @@ export function StudentPortalClient({
     router.push('/');
   }
 
+  async function compressAvatar(file: File): Promise<string> {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Failed to read image'));
+      reader.readAsDataURL(file);
+    });
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('Invalid image file'));
+      image.src = dataUrl;
+    });
+
+    const size = 160;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas unavailable');
+
+    const minSide = Math.min(img.width, img.height);
+    const sx = (img.width - minSide) / 2;
+    const sy = (img.height - minSide) / 2;
+    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+    let compressed = canvas.toDataURL('image/jpeg', 0.78);
+    if (compressed.length > 42_000) {
+      compressed = canvas.toDataURL('image/jpeg', 0.55);
+    }
+    return compressed;
+  }
+
+  async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setFeedback('Please choose a PNG, JPEG, or WebP image.');
+      return;
+    }
+    setAvatarBusy(true);
+    setFeedback('');
+    try {
+      const compressed = await compressAvatar(file);
+      const res = await fetch('/api/student/avatar', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': csrfToken,
+        },
+        body: JSON.stringify({ avatarDataUrl: compressed }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback(data.error || 'Could not update profile picture');
+        return;
+      }
+      setAvatarUrl(data.avatarUrl);
+      setFeedback('Profile picture saved.');
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Failed to upload profile picture');
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    setAvatarBusy(true);
+    setFeedback('');
+    try {
+      const res = await fetch('/api/student/avatar', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': csrfToken,
+        },
+        body: JSON.stringify({ avatarDataUrl: null }),
+      });
+      if (res.ok) {
+        setAvatarUrl(null);
+        setFeedback('Profile picture removed.');
+      }
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
   async function handleLogout() {
     await fetch('/api/auth/logout?portal=STUDENT', { method: 'POST' });
     router.push('/student/login');
@@ -174,16 +271,62 @@ export function StudentPortalClient({
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-glow">
-            STUDENT BUNKER PORTAL
-          </p>
-          <h1 className="font-sans text-3xl font-bold text-ink">Welcome, {user.name}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-3 font-mono text-xs text-muted">
-            <span>{user.email}</span>
-            <span className="rounded border border-glow/40 bg-bg px-2.5 py-0.5 text-glow">
-              STATUS: {statusLabel.toUpperCase()}
-            </span>
+        <div className="flex items-center gap-4">
+          <div className="relative flex flex-col items-center gap-1.5">
+            <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-glow/50 bg-card text-glow">
+              {avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={avatarUrl}
+                  alt={`${user.name} profile`}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <User className="h-7 w-7" />
+              )}
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              aria-label="Upload profile picture"
+              onChange={handleAvatarChange}
+              className="hidden"
+            />
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={avatarBusy}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-0.5 font-mono text-[10px] uppercase text-muted hover:border-glow hover:text-glow disabled:opacity-50"
+              >
+                <Camera className="h-3 w-3" />
+                {avatarBusy ? 'Saving...' : avatarUrl ? 'Change' : 'Upload'}
+              </button>
+              {avatarUrl && (
+                <button
+                  type="button"
+                  disabled={avatarBusy}
+                  onClick={handleRemoveAvatar}
+                  aria-label="Remove profile picture"
+                  className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] text-red-300 hover:border-red-400 disabled:opacity-50"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>
+          <div>
+            <p className="font-mono text-xs uppercase tracking-widest text-glow">
+              STUDENT BUNKER PORTAL
+            </p>
+            <h1 className="font-sans text-3xl font-bold text-ink">Welcome, {user.name}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-3 font-mono text-xs text-muted">
+              <span>{user.email}</span>
+              <span className="rounded border border-glow/40 bg-bg px-2.5 py-0.5 text-glow">
+                STATUS: {statusLabel.toUpperCase()}
+              </span>
+            </div>
           </div>
         </div>
         <button

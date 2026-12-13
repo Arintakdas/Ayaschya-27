@@ -64,6 +64,7 @@ export interface UserRecord {
   totpEnabled: boolean;
   dpdpConsentAt: string | null;
   dpdpConsentText: string | null;
+  avatarUrl?: string | null;
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;

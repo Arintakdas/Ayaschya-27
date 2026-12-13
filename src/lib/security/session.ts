@@ -101,6 +101,7 @@ export async function getPortalSession(expectedRole: Role) {
       role: user.role,
       emailVerified: user.emailVerified,
       totpEnabled: user.totpEnabled,
+      avatarUrl: user.avatarUrl ?? null,
       deletedAt: user.deletedAt,
     },
   };

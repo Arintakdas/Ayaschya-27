@@ -28,7 +28,7 @@ export const CSV_HEADERS = {
     'id', 'email', 'name', 'phone', 'college', 'department', 'year', 'role',
     'passwordHash', 'emailVerified', 'emailVerifyToken', 'passwordResetToken',
     'passwordResetExpiresAt', 'totpSecret', 'totpEnabled',
-    'dpdpConsentAt', 'dpdpConsentText', 'deletedAt', 'createdAt', 'updatedAt',
+    'dpdpConsentAt', 'dpdpConsentText', 'deletedAt', 'createdAt', 'updatedAt', 'avatarUrl',
   ],
   sessions: [
     'id', 'userId', 'role', 'tokenHash', 'csrfToken', 'mfaVerified',
@@ -110,6 +110,7 @@ function mapUser(r: Record<string, string>): UserRecord {
     totpEnabled: toBool(r.totpEnabled),
     dpdpConsentAt: nullable(r.dpdpConsentAt),
     dpdpConsentText: nullable(r.dpdpConsentText),
+    avatarUrl: nullable(r.avatarUrl),
     deletedAt: nullable(r.deletedAt),
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
@@ -309,6 +310,7 @@ export const csvDb = {
       const now = new Date().toISOString();
       const rec: UserRecord = {
         ...data,
+        avatarUrl: data.avatarUrl ?? null,
         passwordResetToken: data.passwordResetToken ?? null,
         passwordResetExpiresAt: data.passwordResetExpiresAt ?? null,
         id: data.id || generateId('usr'),

@@ -46,6 +46,7 @@ export default async function StudentPortalPage() {
         name: session.user.name,
         email: session.user.email,
         emailVerified: session.user.emailVerified,
+        avatarUrl: session.user.avatarUrl,
       }}
       csrfToken={session.csrfToken}
       games={games}

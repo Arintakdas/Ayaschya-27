@@ -19,6 +19,9 @@ const ASSET_SHOWCASE = [
   { title: 'Arm Wrestling', category: 'Arena', imageUrl: '/asset/ARM.webp' },
   { title: 'Debate', category: 'Literary', imageUrl: '/asset/DEBATE.webp' },
   { title: "Rubik's Cube", category: 'Speedcubing', imageUrl: '/asset/RUBIK.webp' },
+  { title: 'BGMI', category: 'Esports', imageUrl: '/asset/bgmi.webp' },
+  { title: 'Chess', category: 'Strategy', imageUrl: '/asset/Chess.webp' },
+  { title: 'Card Games', category: 'Arena', imageUrl: '/asset/Card.webp' },
 ];
 
 export default async function GalleryPage() {

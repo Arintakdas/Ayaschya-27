@@ -23,6 +23,9 @@ export interface SiteSettingsMap {
   active_payment_qr: string;
   payment_qr_1_data: string;
   payment_qr_2_data: string;
+  footer_gcetts_logo: string;
+  footer_texavision_logo: string;
+  footer_sawc_logo: string;
 }
 
 const FALLBACK_SETTINGS: SiteSettingsMap = {
@@ -47,6 +50,9 @@ const FALLBACK_SETTINGS: SiteSettingsMap = {
   active_payment_qr: '1',
   payment_qr_1_data: '',
   payment_qr_2_data: '',
+  footer_gcetts_logo: '',
+  footer_texavision_logo: '',
+  footer_sawc_logo: '',
 };
 
 export async function getSiteSettings(): Promise<SiteSettingsMap> {

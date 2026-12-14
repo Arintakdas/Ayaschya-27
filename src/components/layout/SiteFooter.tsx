@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { MapPin, Mail, Phone, Globe } from 'lucide-react';
 import { AyaschyaLogo, GcettsCrest } from '@/components/artwork/BrandLogos';
+import { normalizeImageUrl } from '@/lib/game-media';
 import type { SiteSettingsMap } from '@/lib/site-data';
 
 interface OrganizerEntry {
@@ -199,7 +200,29 @@ export function SiteFooter({ settings, organizers }: SiteFooterProps) {
         {/* Bottom bar */}
         <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-border pt-6 text-xs text-muted md:flex-row md:items-center">
           <div className="flex items-center gap-3">
-            <GcettsCrest className="h-9 w-9 shrink-0" />
+            {normalizeImageUrl(settings.footer_gcetts_logo) ? (
+              <img
+                src={normalizeImageUrl(settings.footer_gcetts_logo)!}
+                alt="GCETTS Logo"
+                className="h-9 w-9 shrink-0 rounded object-contain"
+              />
+            ) : (
+              <GcettsCrest className="h-9 w-9 shrink-0" />
+            )}
+            {normalizeImageUrl(settings.footer_texavision_logo) && (
+              <img
+                src={normalizeImageUrl(settings.footer_texavision_logo)!}
+                alt="Texavision Logo"
+                className="h-9 w-9 shrink-0 rounded object-contain"
+              />
+            )}
+            {normalizeImageUrl(settings.footer_sawc_logo) && (
+              <img
+                src={normalizeImageUrl(settings.footer_sawc_logo)!}
+                alt="SAWC Logo"
+                className="h-9 w-9 shrink-0 rounded object-contain"
+              />
+            )}
             <div>
               <p className="font-medium text-ink">{settings.college_name}</p>
               <p>{settings.college_address}</p>

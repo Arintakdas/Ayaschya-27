@@ -59,7 +59,7 @@ export const EVENTS_CATALOG: EventCatalogItem[] = [
     teamSize: 'Solo',
     prize: 'TBA',
     summary: 'Five-round Swiss rapid tournament (10+5) with strict touch-move rules and Buchholz tie-breaks.',
-    image: null,
+    image: '/asset/Chess.webp',
     iconKey: 'chess',
   },
   {
@@ -71,6 +71,16 @@ export const EVENTS_CATALOG: EventCatalogItem[] = [
     summary: '4v4 Clash Squad and Battle Royale custom rooms on mobile devices only; emulators and triggers strictly banned.',
     image: '/asset/FREEFIRE.webp',
     iconKey: 'free-fire',
+  },
+  {
+    slug: 'bgmi',
+    name: 'BGMI',
+    category: 'Gaming',
+    teamSize: '4 Players',
+    prize: 'TBA',
+    summary: '4-player Battlegrounds Mobile India squad battle royale championship.',
+    image: '/asset/bgmi.webp',
+    iconKey: 'bgmi',
   },
   {
     slug: 'e-football',
@@ -139,7 +149,7 @@ export const EVENTS_CATALOG: EventCatalogItem[] = [
     teamSize: '1-2 Players',
     prize: 'TBA',
     summary: 'Knockout trick-taking and bluffing rounds across classic 52-card formats hosted by the Games Wing.',
-    image: null,
+    image: '/asset/Card.webp',
     iconKey: 'card-games',
   },
   {

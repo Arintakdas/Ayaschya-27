@@ -33,6 +33,7 @@ interface AdminGame {
   date: string | null;
   organizersInfo?: string | null;
   winnerInfo?: string | null;
+  imageUrl?: string | null;
   iconKey: string;
   sort: number;
   active: boolean;
@@ -255,6 +256,7 @@ export function AdminPortalClient({
   const [date, setDate] = useState(selectedGame?.date || '');
   const [organizersInfo, setOrganizersInfo] = useState(selectedGame?.organizersInfo || '');
   const [winnerInfo, setWinnerInfo] = useState(selectedGame?.winnerInfo || '');
+  const [gameImageUrl, setGameImageUrl] = useState(selectedGame?.imageUrl || '');
 
   const [copyrightHolder, setCopyrightHolder] = useState(settings.copyright_holder);
   const [creditText, setCreditText] = useState(settings.credit_text);
@@ -267,8 +269,8 @@ export function AdminPortalClient({
   const [qr2Data, setQr2Data] = useState(settings.payment_qr_2_data || '');
   const activeCustomQrSrc =
     activeQrSlot === '2'
-      ? qr2Data || `/payment-qr.png?v=${qrVersion}`
-      : qr1Data || `/payment-qr.png?v=${qrVersion}`;
+      ? qr2Data || '/asset/Bapan_Qr.png'
+      : qr1Data || '/asset/Akash_Qr.png';
 
   // KPI Overview calculations
   const overview = useMemo(() => {
@@ -595,6 +597,7 @@ export function AdminPortalClient({
         date: date || null,
         organizersInfo: organizersInfo || null,
         winnerInfo: winnerInfo || null,
+        imageUrl: gameImageUrl || null,
       }),
     });
     const data = await res.json();
@@ -998,6 +1001,7 @@ export function AdminPortalClient({
                     setDate(g?.date || '');
                     setOrganizersInfo(g?.organizersInfo || '');
                     setWinnerInfo(g?.winnerInfo || '');
+                    setGameImageUrl(g?.imageUrl || '');
                   }}
                   className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-sm text-[#F2F7F4]"
                 >
@@ -1038,6 +1042,12 @@ export function AdminPortalClient({
                   placeholder="Official Winner / Results (leave blank until announced)"
                   value={winnerInfo}
                   onChange={(e) => setWinnerInfo(e.target.value)}
+                  className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                />
+                <input
+                  placeholder="Dynamic Cover Image URL (Google Drive share link or HTTPS)"
+                  value={gameImageUrl}
+                  onChange={(e) => setGameImageUrl(e.target.value)}
                   className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
                 />
                 <button

@@ -42,6 +42,7 @@ export async function POST(request: Request) {
     date: data.date || null,
     organizersInfo: data.organizersInfo || null,
     winnerInfo: data.winnerInfo || null,
+    imageUrl: data.imageUrl || null,
     iconKey: data.iconKey,
     sort: data.sort,
     active: data.active,

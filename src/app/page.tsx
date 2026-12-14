@@ -48,7 +48,7 @@ export default async function HomePage() {
                 : `${g.minTeamSize}-${g.maxTeamSize} Players`,
             prize: catalog?.prize ?? 'TBA',
             summary: catalog?.summary ?? g.summary,
-            image: getGameImagePath(g.slug),
+            image: getGameImagePath(g.slug, g.imageUrl),
             iconKey: g.iconKey,
             date: g.date || 'TBA',
             venue: g.venue || 'TBA',

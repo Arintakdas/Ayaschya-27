@@ -111,6 +111,7 @@ export interface GameRecord {
   date: string | null;
   organizersInfo?: string | null;
   winnerInfo?: string | null;
+  imageUrl?: string | null;
   iconKey: string;
   sort: number;
   active: boolean;

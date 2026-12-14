@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { csvDb } from '@/lib/db';
+import { normalizeImageUrl } from '@/lib/game-media';
 import { Role } from '@/lib/types';
 import { getPortalSession } from '@/lib/security/session';
 import { verifyCsrfToken, verifyOriginHeader } from '@/lib/security/csrf';
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
     slot?: '1' | '2';
     activeSlot?: '1' | '2';
     dataUrl?: string;
+    imageUrl?: string;
   };
 
   const updates: Array<[string, string]> = [];
@@ -32,7 +34,14 @@ export async function POST(request: Request) {
     updates.push(['active_payment_qr', body.activeSlot]);
   }
 
-  if (body.dataUrl) {
+  if (body.imageUrl) {
+    const normalized = normalizeImageUrl(body.imageUrl);
+    if (!normalized || !/^https:\/\/.+/.test(normalized) || normalized.length > 500) {
+      return NextResponse.json({ error: 'Valid HTTPS or Google Drive image URL required' }, { status: 400 });
+    }
+    const targetSlot = body.slot === '2' ? '2' : '1';
+    updates.push([targetSlot === '2' ? 'payment_qr_2_data' : 'payment_qr_1_data', normalized]);
+  } else if (body.dataUrl) {
     if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(body.dataUrl)) {
       return NextResponse.json(
         { error: 'Valid PNG, JPEG, or WebP base64 dataUrl required' },

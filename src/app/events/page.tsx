@@ -41,7 +41,7 @@ export default async function EventsPage() {
             const dateLabel = game.date || 'TBA';
             const venueLabel = game.venue || 'TBA';
             const timeLabel = game.time || 'TBA';
-            const imgPath = getGameImagePath(game.slug);
+            const imgPath = getGameImagePath(game.slug, game.imageUrl);
 
             return (
               <article

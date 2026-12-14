@@ -43,7 +43,7 @@ export default async function EventDetailPage({
   }
 
   const regCount = await csvDb.registrations.countByGameId(game.id).catch(() => 0);
-  const imgPath = getGameImagePath(game.slug);
+  const imgPath = getGameImagePath(game.slug, game.imageUrl);
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://ayaschya.gcetts.ac.in';
 
   const eventJsonLd = {

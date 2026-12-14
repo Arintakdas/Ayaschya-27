@@ -36,6 +36,7 @@ export const gameUpsertSchema = z.object({
   date: z.string().trim().max(80).nullable().optional(),
   organizersInfo: z.string().trim().max(500).nullable().optional(),
   winnerInfo: z.string().trim().max(500).nullable().optional(),
+  imageUrl: z.string().trim().max(500).nullable().optional(),
   iconKey: z.string().trim().min(2).max(60),
   sort: z.number().int().min(0).max(999).default(0),
   active: z.boolean().default(true),

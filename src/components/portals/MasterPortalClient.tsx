@@ -448,7 +448,10 @@ export function MasterPortalClient({
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {(['1', '2'] as const).map((slot) => {
-            const src = slot === '1' ? qr1Data || '/payment-qr.png' : qr2Data || '';
+            const src =
+              slot === '1'
+                ? qr1Data || '/asset/Akash_Qr.png'
+                : qr2Data || '/asset/Bapan_Qr.png';
             const isActive = activeQrSlot === slot;
             return (
               <div

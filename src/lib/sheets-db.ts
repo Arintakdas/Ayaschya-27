@@ -2,12 +2,12 @@ import crypto from 'node:crypto';
 
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
-const STATIC_TABLES = new Set(['games', 'settings', 'organizers', 'gallery']);
+const STATIC_TABLES = new Set(['games', 'settings', 'organizers', 'gallery', 'sponsors']);
 const readCache = new Map<string, { rows: Array<Record<string, string>>; expiresAt: number }>();
 const inflightReads = new Map<string, Promise<Array<Record<string, string>> | null>>();
 
 function getTableTtlMs(tableName: string): number {
-  return STATIC_TABLES.has(tableName) ? 30_000 : 3_000;
+  return STATIC_TABLES.has(tableName) ? 30_000 : 5_000;
 }
 
 function toStringRows(rows: Array<Record<string, unknown>>): Array<Record<string, string>> {
@@ -97,16 +97,19 @@ async function getGoogleAccessToken(): Promise<string> {
 
 export async function readSheetTable(
   tableName: string,
-  headers: string[]
+  headers: string[],
+  bypassCache = false
 ): Promise<Array<Record<string, string>> | null> {
-  const cached = readCache.get(tableName);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.rows;
-  }
+  if (!bypassCache) {
+    const cached = readCache.get(tableName);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.rows;
+    }
 
-  const inflight = inflightReads.get(tableName);
-  if (inflight) {
-    return inflight;
+    const inflight = inflightReads.get(tableName);
+    if (inflight) {
+      return inflight;
+    }
   }
 
   const loadPromise = (async (): Promise<Array<Record<string, string>> | null> => {
@@ -114,6 +117,7 @@ export async function readSheetTable(
     if (webappUrl) {
       const res = await fetch(`${webappUrl}?table=${encodeURIComponent(tableName)}`, {
         cache: 'no-store',
+        signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) return null;
       const json = (await res.json()) as { rows?: Array<Record<string, string>> };
@@ -134,6 +138,7 @@ export async function readSheetTable(
       {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
+        signal: AbortSignal.timeout(10_000),
       }
     );
 
@@ -182,6 +187,7 @@ export async function writeSheetTable(
     const res = await fetch(webappUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({
         table: tableName,
         headers,

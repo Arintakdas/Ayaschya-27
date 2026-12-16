@@ -30,16 +30,71 @@ export interface CreateSessionOptions {
   userAgent?: string;
 }
 
+interface SignedSessionPayload {
+  id: string;
+  userId: string;
+  role: Role;
+  csrfToken: string;
+  mfaVerified: boolean;
+  webauthnVerified: boolean;
+  exp: number;
+}
+
+function getSessionSecret(): string {
+  return process.env.SESSION_SECRET || 'dev-session-secret';
+}
+
+function signSessionToken(payload: SignedSessionPayload): string {
+  const data = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', getSessionSecret()).update(data).digest('base64url');
+  return `v2.${data}.${sig}`;
+}
+
+function verifySignedSessionToken(token: string): SignedSessionPayload | null {
+  if (!token.startsWith('v2.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [, data, sig] = parts;
+  if (!data || !sig) return null;
+
+  const expectedSig = crypto.createHmac('sha256', getSessionSecret()).update(data).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expectedBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) as SignedSessionPayload;
+    if (!parsed.userId || !parsed.role || !parsed.csrfToken || !parsed.exp) return null;
+    if (parsed.exp <= Date.now()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export async function createPortalSession(opts: CreateSessionOptions) {
-  const rawToken = crypto.randomBytes(32).toString('hex');
+  const sessionId = `ses_${crypto.randomBytes(10).toString('hex')}`;
   const csrfToken = crypto.randomBytes(24).toString('hex');
-  const tokenHash = hashToken(rawToken);
   const expiresAt = new Date(Date.now() + PORTAL_TTL_MS[opts.role]);
 
-  const session = await csvDb.sessions.create({
+  // Stateless HMAC-signed v2 session token avoids Google Sheets round-trips on 1000+ concurrent logins
+  const rawToken = signSessionToken({
+    id: sessionId,
     userId: opts.userId,
     role: opts.role,
-    tokenHash,
+    csrfToken,
+    mfaVerified: opts.mfaVerified ?? false,
+    webauthnVerified: opts.webauthnVerified ?? false,
+    exp: expiresAt.getTime(),
+  });
+
+  const session = {
+    id: sessionId,
+    userId: opts.userId,
+    role: opts.role,
+    tokenHash: hashToken(rawToken),
     csrfToken,
     mfaVerified: opts.mfaVerified ?? false,
     webauthnVerified: opts.webauthnVerified ?? false,
@@ -47,7 +102,8 @@ export async function createPortalSession(opts: CreateSessionOptions) {
     rotatedFrom: opts.rotatedFrom ?? null,
     ipHash: opts.ipHash ?? null,
     userAgent: opts.userAgent ?? null,
-  });
+    createdAt: new Date().toISOString(),
+  };
 
   const isHttps =
     process.env.VERCEL === '1' ||
@@ -70,13 +126,46 @@ export async function getPortalSession(expectedRole: Role) {
   const rawToken = cookieStore.get(PORTAL_COOKIE_NAMES[expectedRole])?.value;
   if (!rawToken) return null;
 
-  const tokenHash = hashToken(rawToken);
-  const session = await csvDb.sessions.findByTokenHash(tokenHash);
-  if (!session) return null;
+  const signed = verifySignedSessionToken(rawToken);
+  let session: {
+    id: string;
+    userId: string;
+    role: Role;
+    tokenHash: string;
+    csrfToken: string;
+    mfaVerified: boolean;
+    webauthnVerified: boolean;
+    expiresAt: string;
+    rotatedFrom: string | null;
+    ipHash: string | null;
+    userAgent: string | null;
+    createdAt: string;
+  } | null = null;
 
-  if (new Date(session.expiresAt) <= new Date()) {
-    await csvDb.sessions.deleteById(session.id).catch(() => {});
-    return null;
+  if (signed) {
+    session = {
+      id: signed.id,
+      userId: signed.userId,
+      role: signed.role,
+      tokenHash: hashToken(rawToken),
+      csrfToken: signed.csrfToken,
+      mfaVerified: signed.mfaVerified,
+      webauthnVerified: signed.webauthnVerified,
+      expiresAt: new Date(signed.exp).toISOString(),
+      rotatedFrom: null,
+      ipHash: null,
+      userAgent: null,
+      createdAt: new Date().toISOString(),
+    };
+  } else {
+    const tokenHash = hashToken(rawToken);
+    const dbSession = await csvDb.sessions.findByTokenHash(tokenHash);
+    if (!dbSession) return null;
+    if (new Date(dbSession.expiresAt) <= new Date()) {
+      await csvDb.sessions.deleteById(dbSession.id).catch(() => {});
+      return null;
+    }
+    session = dbSession;
   }
 
   const user = await csvDb.users.findById(session.userId);
@@ -126,8 +215,8 @@ export async function destroyPortalSession(expectedRole: Role) {
   const cookieStore = await cookies();
   const cookieName = PORTAL_COOKIE_NAMES[expectedRole];
   const rawToken = cookieStore.get(cookieName)?.value;
-  if (rawToken) {
-    await csvDb.sessions.deleteByTokenHash(hashToken(rawToken));
+  if (rawToken && !rawToken.startsWith('v2.')) {
+    await csvDb.sessions.deleteByTokenHash(hashToken(rawToken)).catch(() => {});
   }
   cookieStore.delete(cookieName);
 }

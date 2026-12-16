@@ -10,8 +10,8 @@ import { syncStudentSummarySheet } from '@/lib/student-summary';
 
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
-  const rl = checkRateLimit(`student-login:${ip}`, 15, 15 * 60 * 1000);
-  if (!rl.allowed) {
+  const ipRl = checkRateLimit(`student-login-ip:${ip}`, 600, 15 * 60 * 1000);
+  if (!ipRl.allowed) {
     return NextResponse.json({ error: 'Too many login attempts.' }, { status: 429 });
   }
 
@@ -28,6 +28,10 @@ export async function POST(request: Request) {
   }
 
   const email = parsed.data.email.toLowerCase();
+  const acctRl = checkRateLimit(`student-login:${ip}:${email}`, 15, 15 * 60 * 1000);
+  if (!acctRl.allowed) {
+    return NextResponse.json({ error: 'Too many login attempts for this account.' }, { status: 429 });
+  }
   const user = await csvDb.users.findByEmail(email);
 
   if (!user || user.role !== Role.STUDENT || !user.passwordHash || user.deletedAt) {

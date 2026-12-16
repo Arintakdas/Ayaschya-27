@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { csvDb } from '@/lib/db';
 import { Role } from '@/lib/types';
@@ -16,8 +16,8 @@ const adminLoginSchema = z.object({
 
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
-  const rl = checkRateLimit(`admin-login:${ip}`, 15, 15 * 60 * 1000);
-  if (!rl.allowed) {
+  const ipRl = checkRateLimit(`admin-login-ip:${ip}`, 120, 15 * 60 * 1000);
+  if (!ipRl.allowed) {
     return NextResponse.json({ error: 'Too many attempts. Please wait and try again.' }, { status: 429 });
   }
 
@@ -25,6 +25,11 @@ export async function POST(request: Request) {
   const parsed = adminLoginSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Admin Name, Password, and Passkey are required.' }, { status: 400 });
+  }
+
+  const acctRl = checkRateLimit(`admin-login:${ip}:${parsed.data.name.toLowerCase()}`, 25, 15 * 60 * 1000);
+  if (!acctRl.allowed) {
+    return NextResponse.json({ error: 'Too many attempts. Please wait and try again.' }, { status: 429 });
   }
 
   await ensureDefaultAdmins();
@@ -49,14 +54,16 @@ export async function POST(request: Request) {
     userAgent: request.headers.get('user-agent') || undefined,
   });
 
-  await recordAuditEvent({
-    actorId: user.id,
-    actorRole: user.role,
-    action: 'ADMIN_LOGIN_PASSKEY',
-    targetType: 'User',
-    targetId: user.id,
-    details: { role: user.role },
-  }).catch(() => {});
+  after(async () => {
+    await recordAuditEvent({
+      actorId: user.id,
+      actorRole: user.role,
+      action: 'ADMIN_LOGIN_PASSKEY',
+      targetType: 'User',
+      targetId: user.id,
+      details: { role: user.role },
+    }).catch(() => {});
+  });
 
   const displayRole = user.role === Role.MASTER ? 'superadmin' : 'admin';
 

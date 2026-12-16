@@ -44,38 +44,48 @@ export function getDefaultAdminSeeds() {
   ];
 }
 
+let adminsEnsuredPromise: Promise<void> | null = null;
+
 /**
- * Ensure default Super Admin and Normal Admin accounts exist in csvDb.users.
+ * Ensure default Master Control and Admin accounts exist in csvDb.users (cached per warm container).
  */
 export async function ensureDefaultAdmins(): Promise<void> {
-  const seeds = getDefaultAdminSeeds();
-  for (const seed of seeds) {
-    const existing = await csvDb.users.findByEmail(seed.email);
-    if (existing) continue;
+  if (!adminsEnsuredPromise) {
+    adminsEnsuredPromise = (async () => {
+      const seeds = getDefaultAdminSeeds();
+      for (const seed of seeds) {
+        const existing = await csvDb.users.findByEmail(seed.email);
+        if (existing) continue;
 
-    const legacy = await csvDb.users.findByEmail(seed.legacyEmail);
-    if (legacy) {
-      await csvDb.users.update(legacy.id, { email: seed.email });
-      continue;
-    }
+        const legacy = await csvDb.users.findByEmail(seed.legacyEmail);
+        if (legacy) {
+          await csvDb.users.update(legacy.id, { email: seed.email });
+          continue;
+        }
 
-    const passwordHash = await hashPassword(seed.password);
-    await csvDb.users.create({
-      email: seed.email,
-      name: seed.name,
-      phone: '+91 90000 00000',
-      college: 'GCETTS, Serampore',
-      department: 'Committee 2K26-27',
-      year: seed.role === Role.MASTER ? 'Super Admin' : 'Normal Admin',
-      role: seed.role,
-      passwordHash,
-      emailVerified: new Date().toISOString(),
-      emailVerifyToken: null,
-      totpSecret: null,
-      totpEnabled: true,
-      dpdpConsentAt: new Date().toISOString(),
-      dpdpConsentText: 'Default Ayaschya 27 Admin Account',
-      deletedAt: null,
+        const passwordHash = await hashPassword(seed.password);
+        await csvDb.users.create({
+          email: seed.email,
+          name: seed.name,
+          phone: '+91 90000 00000',
+          college: 'GCETTS, Serampore',
+          department: 'Committee 2K26-27',
+          year: seed.role === Role.MASTER ? 'Master Control' : 'Admin',
+          role: seed.role,
+          passwordHash,
+          emailVerified: new Date().toISOString(),
+          emailVerifyToken: null,
+          totpSecret: null,
+          totpEnabled: true,
+          dpdpConsentAt: new Date().toISOString(),
+          dpdpConsentText: 'Default Ayaschya 27 Admin Account',
+          deletedAt: null,
+        });
+      }
+    })().catch((err) => {
+      adminsEnsuredPromise = null;
+      throw err;
     });
   }
+  return adminsEnsuredPromise;
 }

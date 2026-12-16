@@ -124,11 +124,12 @@ const AUTO_SEED_TABLES = new Set(['games', 'settings', 'organizers']);
 
 export async function readCsvTable(
   tableName: string,
-  headers: string[]
+  headers: string[],
+  bypassCache = false
 ): Promise<Array<Record<string, string>>> {
   if (isGoogleSheetsConfigured()) {
     try {
-      const sheetRows = await readSheetTable(tableName, headers);
+      const sheetRows = await readSheetTable(tableName, headers, bypassCache);
       if (sheetRows !== null) {
         if (sheetRows.length === 0 && AUTO_SEED_TABLES.has(tableName)) {
           await ensureVercelSeedFile(tableName);
@@ -202,7 +203,7 @@ export async function mutateCsvTable<T>(
 
   await prev;
   try {
-    const current = await readCsvTable(tableName, headers);
+    const current = await readCsvTable(tableName, headers, true);
     const { rows, result } = mutator(current);
     await writeCsvTable(tableName, headers, rows);
     return result;

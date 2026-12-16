@@ -12,7 +12,7 @@ import { syncStudentSummarySheet } from '@/lib/student-summary';
 
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
-  const rl = checkRateLimit(`signup:${ip}`, 10, 15 * 60 * 1000);
+  const rl = checkRateLimit(`signup:${ip}`, 400, 15 * 60 * 1000);
   if (!rl.allowed) {
     return NextResponse.json({ error: 'Too many signup attempts. Try later.' }, { status: 429 });
   }

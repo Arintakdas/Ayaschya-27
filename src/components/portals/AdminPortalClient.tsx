@@ -119,17 +119,20 @@ function buildUpiPayUrl(amountPaise: number, note: string): string {
   return `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_PAYEE_NAME)}&aid=${encodeURIComponent(UPI_AID)}&am=${rupees}&cu=INR&tn=${encodeURIComponent(note)}`;
 }
 
+const QR_OWNERS: Record<'1' | '2', { name: string; label: string }> = {
+  '1': { name: 'Akash Kundu', label: 'QR 1 — Akash Kundu' },
+  '2': { name: 'Bapan Mahato', label: 'QR 2 — Bapan Mahato' },
+};
+
 function PaymentQrPanel({
   amountPaise,
   note,
   activeQrSlot,
-  onSwitchQr,
   customQrSrc,
 }: {
   amountPaise: number;
   note: string;
   activeQrSlot: '1' | '2';
-  onSwitchQr: (slot: '1' | '2') => void;
   customQrSrc: string;
 }) {
   const [useAutoAmount, setUseAutoAmount] = useState(false);
@@ -150,32 +153,12 @@ function PaymentQrPanel({
   }, [useAutoAmount, amountPaise, note]);
 
   const showingDynamic = useAutoAmount && amountPaise > 0 && Boolean(autoQrDataUrl);
+  const owner = QR_OWNERS[activeQrSlot];
 
   return (
     <div className="flex min-w-[200px] flex-col items-center justify-center gap-2 rounded-xl border border-[rgba(34,240,140,0.3)] bg-[#07110D] p-3 text-center">
-      <div className="flex gap-1.5 font-mono text-[10px]">
-        <button
-          type="button"
-          onClick={() => onSwitchQr('1')}
-          className={`rounded px-2 py-0.5 uppercase ${
-            activeQrSlot === '1'
-              ? 'bg-[#22F08C] font-bold text-[#050A08]'
-              : 'border border-[rgba(34,240,140,0.25)] text-[#98ABA2]'
-          }`}
-        >
-          QR 1
-        </button>
-        <button
-          type="button"
-          onClick={() => onSwitchQr('2')}
-          className={`rounded px-2 py-0.5 uppercase ${
-            activeQrSlot === '2'
-              ? 'bg-[#22F08C] font-bold text-[#050A08]'
-              : 'border border-[rgba(34,240,140,0.25)] text-[#98ABA2]'
-          }`}
-        >
-          QR 2
-        </button>
+      <div className="rounded-full border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#22F08C]">
+        {owner.label}
       </div>
       {showingDynamic ? (
         <img
@@ -186,21 +169,21 @@ function PaymentQrPanel({
       ) : (
         <img
           src={customQrSrc}
-          alt={`Pay via UPI QR ${activeQrSlot} (${UPI_ID})`}
+          alt={`Pay via ${owner.label}`}
           className="h-52 w-auto max-w-[180px] rounded-lg bg-white p-1 object-contain"
         />
       )}
       <span className="font-mono text-[10px] font-bold text-[#22F08C]">
         {amountPaise > 0 ? `SCAN TO PAY ${formatInr(amountPaise)}` : 'SELECT GAMES FOR ₹ TOTAL'}
       </span>
-      <span className="font-mono text-[10px] text-[#98ABA2]">{UPI_ID}</span>
-      {amountPaise > 0 && (
+      <span className="font-mono text-[10px] text-[#98ABA2]">Payee: {owner.name}</span>
+      {activeQrSlot === '2' && amountPaise > 0 && (
         <button
           type="button"
           onClick={() => setUseAutoAmount((prev) => !prev)}
           className="rounded border border-[rgba(34,240,140,0.28)] px-2 py-0.5 font-mono text-[10px] text-[#C2D4CA] hover:border-[#22F08C] hover:text-[#22F08C]"
         >
-          {showingDynamic ? 'Show GPay QR Card' : `Auto-Fill ${formatInr(amountPaise)} QR`}
+          {showingDynamic ? 'Show Static QR' : `Auto-Fill ${formatInr(amountPaise)} QR`}
         </button>
       )}
     </div>
@@ -826,7 +809,7 @@ export function AdminPortalClient({
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2.5 rounded-xl border border-[rgba(34,240,140,0.2)] bg-[#08110D] px-3 py-1.5">
               <span className="inline-flex items-center gap-1 rounded-full border border-[rgba(34,240,140,0.4)] bg-[rgba(34,240,140,0.12)] px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-[#22F08C]">
-                <Shield className="h-3 w-3" /> Normal Admin
+                <Shield className="h-3 w-3" /> Admin
               </span>
               <span className="text-xs font-semibold text-[#F2F7F4]">{userName}</span>
             </div>
@@ -1561,24 +1544,9 @@ export function AdminPortalClient({
                   >
                     Update Site Settings
                   </button>
-                  <label className="cursor-pointer rounded-lg border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-3 py-2 font-mono text-xs text-[#C2D4CA] hover:border-[#22F08C]">
-                    Upload QR 1
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={(e) => handleQrUpload(e, '1')}
-                      className="sr-only"
-                    />
-                  </label>
-                  <label className="cursor-pointer rounded-lg border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-3 py-2 font-mono text-xs text-[#C2D4CA] hover:border-[#22F08C]">
-                    Upload QR 2
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={(e) => handleQrUpload(e, '2')}
-                      className="sr-only"
-                    />
-                  </label>
+                  <span className="font-mono text-[11px] text-[#98ABA2]">
+                    Active Desk QR ({QR_OWNERS[activeQrSlot].label}) is managed in Master Control.
+                  </span>
                 </div>
               </form>
             </div>
@@ -1815,7 +1783,6 @@ export function AdminPortalClient({
                       amountPaise={addGamesSubtotalPaise}
                       note={`${modalStudent.name} Games`}
                       activeQrSlot={activeQrSlot}
-                      onSwitchQr={switchQrSlot}
                       customQrSrc={activeCustomQrSrc}
                     />
                   )}
@@ -1940,7 +1907,6 @@ export function AdminPortalClient({
                   amountPaise={pendingPayStudent.totalPaise}
                   note={`${pendingPayStudent.name} Fest`}
                   activeQrSlot={activeQrSlot}
-                  onSwitchQr={switchQrSlot}
                   customQrSrc={activeCustomQrSrc}
                 />
               )}

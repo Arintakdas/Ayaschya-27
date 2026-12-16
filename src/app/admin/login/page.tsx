@@ -16,15 +16,15 @@ export default async function AdminLoginPage() {
   const isDev = process.env.NODE_ENV !== 'production';
   const defaultAccounts = isDev
     ? getDefaultAdminSeeds().map((a) => ({
-        name: a.name,
-        role: a.displayRole,
-        password: a.password,
-        passkey: a.passkey,
-      }))
+      name: a.name,
+      role: a.displayRole,
+      password: a.password,
+      passkey: a.passkey,
+    }))
     : [];
 
   return (
-    <LoginShell games={games} portalLabel="PORTAL 02 // ADMIN BUNKER SIGN IN" vaultStyled>
+    <LoginShell games={games} portalLabel="// ADMIN BUNKER SIGN IN" vaultStyled>
       <AdminAuthForm defaultAccounts={defaultAccounts} />
     </LoginShell>
   );

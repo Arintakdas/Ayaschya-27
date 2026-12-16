@@ -49,7 +49,7 @@ export function AdminAuthForm({ defaultAccounts = [] }: AdminAuthFormProps) {
     setPassword(acc.password);
     setPasskey(acc.passkey);
     setError('');
-    setInfo(`Filled default ${acc.role === 'superadmin' ? 'Super Admin' : 'Normal Admin'} credentials.`);
+    setInfo(`Filled ${acc.role === 'superadmin' ? 'Master Control' : 'Admin'} credentials.`);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -95,7 +95,7 @@ export function AdminAuthForm({ defaultAccounts = [] }: AdminAuthFormProps) {
           }`}
         >
           {granted.role === 'superadmin' ? <Crown className="h-3.5 w-3.5" /> : <Shield className="h-3.5 w-3.5" />}
-          {granted.role === 'superadmin' ? 'Super Admin Clearance' : 'Normal Admin Clearance'}
+          {granted.role === 'superadmin' ? 'Master Control Clearance' : 'Admin Clearance'}
         </span>
         <h2 className="font-sans text-2xl font-bold text-[#F2F7F4]">Access Granted</h2>
         <p className="text-sm text-[#98ABA2]">Welcome back, {granted.fullName}. Unlocking bunker...</p>
@@ -120,8 +120,7 @@ export function AdminAuthForm({ defaultAccounts = [] }: AdminAuthFormProps) {
           </div>
         </div>
         <p className="text-xs leading-relaxed text-[#98ABA2]">
-          Sign in as a <strong className="text-[#F2F7F4]">Super Admin</strong> or{' '}
-          <strong className="text-[#F2F7F4]">Normal Admin</strong> using your Name, Password, and Passkey.
+          Sign in as an <strong className="text-[#F2F7F4]">Admin</strong> using your Name, Password, and Passkey.
         </p>
       </div>
 
@@ -157,7 +156,7 @@ export function AdminAuthForm({ defaultAccounts = [] }: AdminAuthFormProps) {
               type="text"
               required
               autoComplete="username"
-              placeholder="Super Admin or Normal Admin"
+              placeholder="Enter Admin Name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full rounded-xl border border-[rgba(34,240,140,0.22)] bg-[#050A08]/80 py-2.5 pr-4 pl-10 text-sm text-[#F2F7F4] placeholder:text-[#98ABA2]/60 focus:border-[#22F08C] focus:outline-none"
@@ -203,7 +202,7 @@ export function AdminAuthForm({ defaultAccounts = [] }: AdminAuthFormProps) {
               type={showPasskey ? 'text' : 'password'}
               required
               autoComplete="off"
-              placeholder="Enter your Super Admin or Normal Admin passkey"
+              placeholder="Enter your Admin passkey"
               value={passkey}
               onChange={(e) => setPasskey(e.target.value)}
               className="w-full rounded-xl border border-[rgba(34,240,140,0.22)] bg-[#050A08]/80 py-2.5 pr-10 pl-10 text-sm text-[#F2F7F4] placeholder:text-[#98ABA2]/60 focus:border-[#22F08C] focus:outline-none"
@@ -256,7 +255,7 @@ export function AdminAuthForm({ defaultAccounts = [] }: AdminAuthFormProps) {
                       }`}
                     >
                       {acc.role === 'superadmin' ? <Crown className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
-                      {acc.role === 'superadmin' ? 'Super Admin' : 'Normal Admin'}
+                      {acc.role === 'superadmin' ? 'Master Control' : 'Admin'}
                     </span>
                     <div className="flex flex-wrap gap-2 font-mono text-[11px] text-[#98ABA2]">
                       <span>Name: {acc.name}</span>

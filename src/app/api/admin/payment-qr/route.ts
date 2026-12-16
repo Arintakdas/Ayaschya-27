@@ -11,11 +11,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid origin' }, { status: 403 });
   }
 
-  const masterSession = await getPortalSession(Role.MASTER);
-  const adminSession = masterSession ? null : await getPortalSession(Role.ADMIN);
-  const session = masterSession || adminSession;
+  const session = await getPortalSession(Role.MASTER);
   if (!session) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(
+      { error: 'Only Master Control can switch or update payment QR codes.' },
+      { status: 403 }
+    );
   }
   if (!verifyCsrfToken(session.csrfToken, request.headers.get('x-csrf-token'))) {
     return NextResponse.json({ error: 'Invalid CSRF token' }, { status: 403 });

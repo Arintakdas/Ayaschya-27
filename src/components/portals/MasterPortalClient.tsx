@@ -244,7 +244,7 @@ export function MasterPortalClient({
       const res = await fetch('/api/master/payments/reverse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
-        body: JSON.stringify({ studentId, reason: 'Reversed by Super Admin' }),
+        body: JSON.stringify({ studentId, reason: 'Reversed by Master Control' }),
       });
       const data = await res.json();
       setActionMsg(res.ok ? `Reversed payment for ${studentName} back to PENDING.` : data.error);
@@ -266,7 +266,7 @@ export function MasterPortalClient({
           <KeyRound className="h-7 w-7 text-glow" />
           <div>
             <p className="font-mono text-xs uppercase tracking-widest text-glow">
-              {'//'} MASTER LAUNCH-KEY VAULT (SUPER ADMIN)
+              {'//'} MASTER LAUNCH-KEY VAULT (MASTER CONTROL)
             </p>
             <h1 className="font-sans text-3xl font-bold text-ink">Master Console — {user.name}</h1>
           </div>
@@ -431,7 +431,7 @@ export function MasterPortalClient({
                   : 'border border-border text-muted hover:border-glow'
               }`}
             >
-              Active: QR 1
+              Active: QR 1 (Akash Kundu)
             </button>
             <button
               type="button"
@@ -442,7 +442,7 @@ export function MasterPortalClient({
                   : 'border border-border text-muted hover:border-glow'
               }`}
             >
-              Active: QR 2
+              Active: QR 2 (Bapan Mahato)
             </button>
           </div>
         </div>
@@ -470,7 +470,7 @@ export function MasterPortalClient({
                   )}
                   <div>
                     <p className="font-mono text-xs font-bold text-ink">
-                      QR Slot {slot} {isActive ? '(ACTIVE)' : ''}
+                      QR {slot} — {slot === '1' ? 'Akash Kundu' : 'Bapan Mahato'} {isActive ? '(ACTIVE)' : ''}
                     </p>
                     <p className="text-[11px] text-muted">Synced to Google Sheets settings</p>
                   </div>
@@ -535,7 +535,7 @@ export function MasterPortalClient({
           {(
             [
               { id: 'ALL', label: `All (${auditLogs.length})` },
-              { id: 'ADMIN', label: 'Admins & Super Admin' },
+              { id: 'ADMIN', label: 'Admins & Master Control' },
               { id: 'STUDENT', label: 'Students' },
               { id: 'PAYMENTS', label: 'Payments & Games' },
             ] as const

@@ -220,6 +220,17 @@ export interface OrganizerRecord {
   phone: string | null;
   whatsapp: string | null;
   email: string | null;
+  imageUrl: string | null;
+  sort: number;
+  active: boolean;
+}
+
+export interface SponsorRecord {
+  id: string;
+  name: string;
+  tier: string;
+  logoUrl: string | null;
+  websiteUrl: string | null;
   sort: number;
   active: boolean;
 }

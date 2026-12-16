@@ -22,6 +22,9 @@ const ASSET_SHOWCASE = [
   { title: 'BGMI', category: 'Esports', imageUrl: '/asset/bgmi.webp' },
   { title: 'Chess', category: 'Strategy', imageUrl: '/asset/Chess.webp' },
   { title: 'Card Games', category: 'Arena', imageUrl: '/asset/Card.webp' },
+  { title: 'Free Fire', category: 'Esports', imageUrl: '/asset/FREEFIRE.webp' },
+  { title: 'Ludo', category: 'Arena', imageUrl: '/asset/LUDO.webp' },
+  { title: 'Table Tennis', category: 'Sports', imageUrl: '/asset/TT.webp' },
 ];
 
 export default async function GalleryPage() {

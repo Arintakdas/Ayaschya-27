@@ -87,6 +87,14 @@ export async function getActiveGames() {
   }
 }
 
+export async function getActiveSponsors() {
+  try {
+    return await csvDb.sponsors.listActive();
+  } catch {
+    return [];
+  }
+}
+
 export async function getOrganizersByWing() {
   try {
     const all = await csvDb.organizers.listActive();

@@ -18,8 +18,10 @@ import {
   Settings,
   Shield,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react';
+import { Wing, type OrganizerRecord, type SponsorRecord } from '@/lib/types';
 
 interface AdminGame {
   id: string;
@@ -84,6 +86,8 @@ interface AdminPortalClientProps {
     payment_qr_1_data?: string;
     payment_qr_2_data?: string;
   };
+  organizers: OrganizerRecord[];
+  sponsors: SponsorRecord[];
   totalRegistrations: number;
 }
 
@@ -99,7 +103,7 @@ interface AddGamesReceipt {
 }
 
 type PaymentFilter = 'ALL' | 'PENDING' | 'PAID_CASH' | 'PAID_ONLINE';
-type AdminTab = 'students' | 'games' | 'desk';
+type AdminTab = 'students' | 'games' | 'team' | 'desk';
 
 function formatInr(paise: number) {
   const rupees = paise / 100;
@@ -220,6 +224,8 @@ export function AdminPortalClient({
   games,
   students,
   settings,
+  organizers,
+  sponsors,
   totalRegistrations,
 }: AdminPortalClientProps) {
   const router = useRouter();
@@ -257,6 +263,29 @@ export function AdminPortalClient({
   const [organizersInfo, setOrganizersInfo] = useState(selectedGame?.organizersInfo || '');
   const [winnerInfo, setWinnerInfo] = useState(selectedGame?.winnerInfo || '');
   const [gameImageUrl, setGameImageUrl] = useState(selectedGame?.imageUrl || '');
+
+  // Team / Organizers state
+  const [orgList, setOrgList] = useState<OrganizerRecord[]>(organizers);
+  const [selectedOrgId, setSelectedOrgId] = useState<string>(organizers[0]?.id || 'NEW');
+  const selectedOrg = orgList.find((o) => o.id === selectedOrgId) || null;
+  const [orgName, setOrgName] = useState(selectedOrg?.name || '');
+  const [orgRoleTitle, setOrgRoleTitle] = useState(selectedOrg?.roleTitle || '');
+  const [orgWing, setOrgWing] = useState<Wing>(selectedOrg?.wing || Wing.GENERAL);
+  const [orgClassName, setOrgClassName] = useState(selectedOrg?.className || '');
+  const [orgPhone, setOrgPhone] = useState(selectedOrg?.phone || '');
+  const [orgEmail, setOrgEmail] = useState(selectedOrg?.email || '');
+  const [orgImageUrl, setOrgImageUrl] = useState(selectedOrg?.imageUrl || '');
+  const [orgSort, setOrgSort] = useState(String(selectedOrg?.sort ?? orgList.length + 1));
+
+  // Sponsors state
+  const [sponsorList, setSponsorList] = useState<SponsorRecord[]>(sponsors);
+  const [selectedSponsorId, setSelectedSponsorId] = useState<string>(sponsors[0]?.id || 'NEW');
+  const selectedSponsor = sponsorList.find((s) => s.id === selectedSponsorId) || null;
+  const [spName, setSpName] = useState(selectedSponsor?.name || '');
+  const [spTier, setSpTier] = useState(selectedSponsor?.tier || 'Partner');
+  const [spLogoUrl, setSpLogoUrl] = useState(selectedSponsor?.logoUrl || '');
+  const [spWebsiteUrl, setSpWebsiteUrl] = useState(selectedSponsor?.websiteUrl || '');
+  const [spSort, setSpSort] = useState(String(selectedSponsor?.sort ?? sponsorList.length + 1));
 
   const [copyrightHolder, setCopyrightHolder] = useState(settings.copyright_holder);
   const [creditText, setCreditText] = useState(settings.credit_text);
@@ -570,6 +599,158 @@ export function AdminPortalClient({
     reader.readAsDataURL(file);
   }
 
+  function selectOrganizerForEdit(id: string) {
+    setSelectedOrgId(id);
+    if (id === 'NEW') {
+      setOrgName('');
+      setOrgRoleTitle('');
+      setOrgWing(Wing.GENERAL);
+      setOrgClassName('');
+      setOrgPhone('');
+      setOrgEmail('');
+      setOrgImageUrl('');
+      setOrgSort(String(orgList.length + 1));
+      return;
+    }
+    const found = orgList.find((o) => o.id === id);
+    if (!found) return;
+    setOrgName(found.name);
+    setOrgRoleTitle(found.roleTitle);
+    setOrgWing(found.wing);
+    setOrgClassName(found.className || '');
+    setOrgPhone(found.phone || '');
+    setOrgEmail(found.email || '');
+    setOrgImageUrl(found.imageUrl || '');
+    setOrgSort(String(found.sort));
+  }
+
+  function selectSponsorForEdit(id: string) {
+    setSelectedSponsorId(id);
+    if (id === 'NEW') {
+      setSpName('');
+      setSpTier('Title Sponsor');
+      setSpLogoUrl('');
+      setSpWebsiteUrl('');
+      setSpSort(String(sponsorList.length + 1));
+      return;
+    }
+    const found = sponsorList.find((s) => s.id === id);
+    if (!found) return;
+    setSpName(found.name);
+    setSpTier(found.tier);
+    setSpLogoUrl(found.logoUrl || '');
+    setSpWebsiteUrl(found.websiteUrl || '');
+    setSpSort(String(found.sort));
+  }
+
+  function handleAvatarUpload(
+    e: React.ChangeEvent<HTMLInputElement>,
+    setter: (dataUrl: string) => void
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawUrl = String(reader.result || '');
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const size = 180;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const minDim = Math.min(img.width, img.height);
+          const sx = (img.width - minDim) / 2;
+          const sy = (img.height - minDim) / 2;
+          ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+          setter(canvas.toDataURL('image/webp', 0.82));
+        } else {
+          setter(rawUrl);
+        }
+      };
+      img.onerror = () => setter(rawUrl);
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleSaveOrganizer(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const res = await fetch('/api/admin/organizers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+        body: JSON.stringify({
+          id: selectedOrgId === 'NEW' ? undefined : selectedOrgId,
+          name: orgName,
+          roleTitle: orgRoleTitle,
+          wing: orgWing,
+          className: orgClassName || null,
+          phone: orgPhone || null,
+          email: orgEmail || null,
+          imageUrl: orgImageUrl || null,
+          sort: Number(orgSort) || 0,
+          active: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatusMsg(data.error || 'Failed to save team member');
+      } else {
+        const saved: OrganizerRecord = data.organizer;
+        setOrgList((prev) => {
+          const exists = prev.some((o) => o.id === saved.id);
+          return exists ? prev.map((o) => (o.id === saved.id ? saved : o)) : [...prev, saved];
+        });
+        setSelectedOrgId(saved.id);
+        setStatusMsg(`Saved team member: ${saved.name}`);
+        router.refresh();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveSponsor(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const res = await fetch('/api/admin/sponsors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+        body: JSON.stringify({
+          id: selectedSponsorId === 'NEW' ? undefined : selectedSponsorId,
+          name: spName,
+          tier: spTier,
+          logoUrl: spLogoUrl || null,
+          websiteUrl: spWebsiteUrl || null,
+          sort: Number(spSort) || 0,
+          active: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatusMsg(data.error || 'Failed to save sponsor');
+      } else {
+        const saved: SponsorRecord = data.sponsor;
+        setSponsorList((prev) => {
+          const exists = prev.some((s) => s.id === saved.id);
+          return exists ? prev.map((s) => (s.id === saved.id ? saved : s)) : [...prev, saved];
+        });
+        setSelectedSponsorId(saved.id);
+        setStatusMsg(`Saved sponsor: ${saved.name}`);
+        router.refresh();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleCheckin(e: React.FormEvent) {
     e.preventDefault();
     setCheckinMsg('');
@@ -732,6 +913,17 @@ export function AdminPortalClient({
             }`}
           >
             <Gamepad2 className="h-4 w-4" /> {games.length} Games Roster
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('team')}
+            className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider transition-all ${
+              activeTab === 'team'
+                ? 'border-[#22F08C] bg-[#22F08C] text-[#050A08]'
+                : 'border-[rgba(34,240,140,0.2)] bg-[#08110D] text-[#C2D4CA] hover:border-[#22F08C]'
+            }`}
+          >
+            <Users className="h-4 w-4" /> Team &amp; Sponsors
           </button>
           <button
             type="button"
@@ -1061,7 +1253,244 @@ export function AdminPortalClient({
           </section>
         )}
 
-        {/* TAB 3: QR CHECK-IN & SITE SETTINGS */}
+        {/* TAB 3: TEAM PHOTOS & SPONSORS */}
+        {activeTab === 'team' && (
+          <section className="grid gap-6 lg:grid-cols-2">
+            {/* Dynamic Team / Organizers Editor */}
+            <div className="rounded-[14px] border border-[rgba(34,240,140,0.22)] bg-[#08110D]/90 p-6 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#22F08C]">
+                    TEAM PHOTOS // /ABOUT PAGE
+                  </span>
+                  <h2 className="mt-1 font-sans text-xl font-bold text-[#F2F7F4]">
+                    Organizers &amp; Class Reps
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => selectOrganizerForEdit('NEW')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[rgba(34,240,140,0.3)] px-3 py-1.5 font-mono text-[11px] uppercase text-[#22F08C]"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Member
+                </button>
+              </div>
+
+              <select
+                value={selectedOrgId}
+                onChange={(e) => selectOrganizerForEdit(e.target.value)}
+                aria-label="Select team member to edit"
+                className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+              >
+                <option value="NEW">+ New Team Member</option>
+                {orgList.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name} ({o.wing})
+                  </option>
+                ))}
+              </select>
+
+              <form onSubmit={handleSaveOrganizer} className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    required
+                    placeholder="Full Name"
+                    value={orgName}
+                    onChange={(e) => setOrgName(e.target.value)}
+                    className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                  <input
+                    required
+                    placeholder="Role Title"
+                    value={orgRoleTitle}
+                    onChange={(e) => setOrgRoleTitle(e.target.value)}
+                    className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <select
+                    value={orgWing}
+                    onChange={(e) => setOrgWing(e.target.value as Wing)}
+                    aria-label="Committee wing"
+                    className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  >
+                    <option value={Wing.GENERAL}>General</option>
+                    <option value={Wing.FINANCE}>Finance</option>
+                    <option value={Wing.GAMES}>Games</option>
+                    <option value={Wing.CULTURAL}>Cultural</option>
+                    <option value={Wing.CLASS_REP}>Class Rep</option>
+                  </select>
+                  <input
+                    placeholder="Class (if CR)"
+                    value={orgClassName}
+                    onChange={(e) => setOrgClassName(e.target.value)}
+                    className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Sort"
+                    value={orgSort}
+                    onChange={(e) => setOrgSort(e.target.value)}
+                    className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    placeholder="Phone"
+                    value={orgPhone}
+                    onChange={(e) => setOrgPhone(e.target.value)}
+                    className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                  <input
+                    placeholder="Email"
+                    value={orgEmail}
+                    onChange={(e) => setOrgEmail(e.target.value)}
+                    className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                </div>
+                <div className="flex items-center gap-3">
+                  <input
+                    placeholder="Photo URL (/asset/... or https://...)"
+                    value={orgImageUrl}
+                    onChange={(e) => setOrgImageUrl(e.target.value)}
+                    className="flex-1 rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                  <label className="cursor-pointer rounded-lg border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-3 py-2 font-mono text-[11px] text-[#C2D4CA] hover:border-[#22F08C]">
+                    Upload Photo
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => handleAvatarUpload(e, setOrgImageUrl)}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+                {orgImageUrl && (
+                  <div className="flex items-center gap-3 rounded-lg border border-[rgba(34,240,140,0.16)] bg-[#050A08] p-2">
+                    <img
+                      src={orgImageUrl}
+                      alt={orgName || 'Team preview'}
+                      className="h-12 w-12 rounded-lg object-cover"
+                    />
+                    <span className="font-mono text-[11px] text-[#98ABA2]">Dynamic profile preview</span>
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="rounded-lg bg-[#22F08C] px-5 py-2 font-mono text-xs font-bold uppercase text-[#050A08]"
+                >
+                  Save Team Member
+                </button>
+              </form>
+            </div>
+
+            {/* Dynamic Sponsorship Manager */}
+            <div className="rounded-[14px] border border-[rgba(34,240,140,0.22)] bg-[#08110D]/90 p-6 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#22F08C]">
+                    SPONSORS // HOMEPAGE SECTION
+                  </span>
+                  <h2 className="mt-1 font-sans text-xl font-bold text-[#F2F7F4]">
+                    Sponsors &amp; Partners
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => selectSponsorForEdit('NEW')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[rgba(34,240,140,0.3)] px-3 py-1.5 font-mono text-[11px] uppercase text-[#22F08C]"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Sponsor
+                </button>
+              </div>
+
+              <select
+                value={selectedSponsorId}
+                onChange={(e) => selectSponsorForEdit(e.target.value)}
+                aria-label="Select sponsor to edit"
+                className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+              >
+                <option value="NEW">+ New Sponsor</option>
+                {sponsorList.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} — {s.tier}
+                  </option>
+                ))}
+              </select>
+
+              <form onSubmit={handleSaveSponsor} className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    required
+                    placeholder="Sponsor Name"
+                    value={spName}
+                    onChange={(e) => setSpName(e.target.value)}
+                    className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                  <input
+                    required
+                    placeholder="Tier (e.g. Title, Gold, Media)"
+                    value={spTier}
+                    onChange={(e) => setSpTier(e.target.value)}
+                    className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <input
+                    placeholder="Website URL (optional)"
+                    value={spWebsiteUrl}
+                    onChange={(e) => setSpWebsiteUrl(e.target.value)}
+                    className="col-span-2 rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Sort"
+                    value={spSort}
+                    onChange={(e) => setSpSort(e.target.value)}
+                    className="rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                </div>
+                <div className="flex items-center gap-3">
+                  <input
+                    placeholder="Logo URL (/asset/... or https://...)"
+                    value={spLogoUrl}
+                    onChange={(e) => setSpLogoUrl(e.target.value)}
+                    className="flex-1 rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                  />
+                  <label className="cursor-pointer rounded-lg border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-3 py-2 font-mono text-[11px] text-[#C2D4CA] hover:border-[#22F08C]">
+                    Upload Logo
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => handleAvatarUpload(e, setSpLogoUrl)}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+                {spLogoUrl && (
+                  <div className="flex items-center gap-3 rounded-lg border border-[rgba(34,240,140,0.16)] bg-[#050A08] p-2">
+                    <img
+                      src={spLogoUrl}
+                      alt={spName || 'Sponsor logo'}
+                      className="h-10 w-10 rounded object-contain"
+                    />
+                    <span className="font-mono text-[11px] text-[#98ABA2]">Sponsor logo preview</span>
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="rounded-lg bg-[#22F08C] px-5 py-2 font-mono text-xs font-bold uppercase text-[#050A08]"
+                >
+                  Save Sponsor
+                </button>
+              </form>
+            </div>
+          </section>
+        )}
+
+        {/* TAB 4: QR CHECK-IN & SITE SETTINGS */}
         {activeTab === 'desk' && (
           <section className="grid gap-6 lg:grid-cols-2">
             <div className="rounded-[14px] border border-[rgba(34,240,140,0.22)] bg-[#08110D]/90 p-6 space-y-4">

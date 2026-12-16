@@ -17,6 +17,7 @@ import {
   Role,
   SessionRecord,
   SiteSettingRecord,
+  SponsorRecord,
   TransactionRecord,
   UserRecord,
   WebAuthnCredentialRecord,
@@ -71,7 +72,10 @@ export const CSV_HEADERS = {
   ],
   organizers: [
     'id', 'name', 'roleTitle', 'wing', 'className', 'phone', 'whatsapp',
-    'email', 'sort', 'active',
+    'email', 'imageUrl', 'sort', 'active',
+  ],
+  sponsors: [
+    'id', 'name', 'tier', 'logoUrl', 'websiteUrl', 'sort', 'active',
   ],
   gallery: [
     'id', 'title', 'caption', 'category', 'imageUrl', 'altText', 'sort', 'active', 'createdAt',
@@ -221,6 +225,19 @@ function mapOrganizer(r: Record<string, string>): OrganizerRecord {
     phone: nullable(r.phone),
     whatsapp: nullable(r.whatsapp),
     email: nullable(r.email),
+    imageUrl: nullable(r.imageUrl),
+    sort: toInt(r.sort, 0),
+    active: r.active !== 'false',
+  };
+}
+
+function mapSponsor(r: Record<string, string>): SponsorRecord {
+  return {
+    id: r.id,
+    name: r.name,
+    tier: r.tier,
+    logoUrl: nullable(r.logoUrl),
+    websiteUrl: nullable(r.websiteUrl),
     sort: toInt(r.sort, 0),
     active: r.active !== 'false',
   };
@@ -848,6 +865,50 @@ export const csvDb = {
         .map(mapOrganizer)
         .filter((o) => o.active)
         .sort((a, b) => a.sort - b.sort);
+    },
+    async upsert(
+      data: Omit<OrganizerRecord, 'id'> & { id?: string }
+    ): Promise<OrganizerRecord> {
+      return mutateCsvTable('organizers', CSV_HEADERS.organizers, (rows) => {
+        if (data.id) {
+          let updated: OrganizerRecord | null = null;
+          const next = rows.map((r) => {
+            if (r.id !== data.id) return r;
+            updated = { ...data, id: r.id };
+            return updated as unknown as Record<string, unknown>;
+          });
+          if (updated) return { rows: next, result: updated };
+        }
+        const created: OrganizerRecord = { ...data, id: data.id || generateId('org') };
+        return { rows: [...rows, created as unknown as Record<string, unknown>], result: created };
+      });
+    },
+  },
+
+  sponsors: {
+    async listActive(): Promise<SponsorRecord[]> {
+      const rows = await readCsvTable('sponsors', CSV_HEADERS.sponsors);
+      return rows
+        .map(mapSponsor)
+        .filter((s) => s.active)
+        .sort((a, b) => a.sort - b.sort);
+    },
+    async upsert(
+      data: Omit<SponsorRecord, 'id'> & { id?: string }
+    ): Promise<SponsorRecord> {
+      return mutateCsvTable('sponsors', CSV_HEADERS.sponsors, (rows) => {
+        if (data.id) {
+          let updated: SponsorRecord | null = null;
+          const next = rows.map((r) => {
+            if (r.id !== data.id) return r;
+            updated = { ...data, id: r.id };
+            return updated as unknown as Record<string, unknown>;
+          });
+          if (updated) return { rows: next, result: updated };
+        }
+        const created: SponsorRecord = { ...data, id: data.id || generateId('spn') };
+        return { rows: [...rows, created as unknown as Record<string, unknown>], result: created };
+      });
     },
   },
 

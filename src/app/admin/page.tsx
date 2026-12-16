@@ -19,13 +19,15 @@ export default async function AdminPortalPage() {
     redirect('/admin/login');
   }
 
-  const [games, students, allRegs, allPayments, emailLogs, settings] = await Promise.all([
+  const [games, students, allRegs, allPayments, emailLogs, settings, organizers, sponsors] = await Promise.all([
     csvDb.games.listAll(),
     csvDb.users.listStudents(),
     csvDb.registrations.listAll(),
     csvDb.payments.listAll(),
     csvDb.emailLogs.listAll(),
     getSiteSettings(),
+    csvDb.organizers.listActive(),
+    csvDb.sponsors.listActive(),
   ]);
 
   const gameById = new Map(games.map((g) => [g.id, g]));
@@ -90,6 +92,8 @@ export default async function AdminPortalPage() {
       games={gamesWithCounts}
       students={studentRows}
       settings={settings}
+      organizers={organizers}
+      sponsors={sponsors}
       totalRegistrations={allRegs.length}
     />
   );

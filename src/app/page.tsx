@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/Card';
 import { Reveal } from '@/components/ui/Reveal';
 import { Section } from '@/components/ui/Section';
 import { CATEGORY_BY_SLUG, EVENTS_CATALOG } from '@/data/events';
-import { getActiveGames, getSiteSettings } from '@/lib/site-data';
+import { getActiveGames, getActiveSponsors, getSiteSettings } from '@/lib/site-data';
 import { getGameImagePath } from '@/lib/game-media';
 
 export const dynamic = 'force-dynamic';
@@ -21,12 +21,16 @@ const GALLERY_MASONRY = [
   { src: '/asset/TECH%20QUIZ.webp', title: 'Tech Quiz Stage', tall: false },
   { src: '/asset/treasure.webp', title: 'Campus Treasure Hunt', tall: true },
   { src: '/asset/E-FOOTBALL.webp', title: 'E-Football Cup', tall: false },
+  { src: '/asset/Chess.webp', title: 'Swiss Rapid Chess', tall: false },
+  { src: '/asset/Card.webp', title: 'Card Games Arena', tall: false },
+  { src: '/asset/FREEFIRE.webp', title: 'Free Fire Squads', tall: false },
   { src: '/asset/ARM.webp', title: 'Arm Wrestling', tall: false },
 ];
 
 export default async function HomePage() {
-  const [dbGames, settings] = await Promise.all([
+  const [dbGames, dbSponsors, settings] = await Promise.all([
     getActiveGames(),
+    getActiveSponsors(),
     getSiteSettings(),
   ]);
 
@@ -254,17 +258,41 @@ export default async function HomePage() {
       >
         <Reveal>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { tier: 'TITLE PARTNER', slot: 'Texavision 2k27' },
-              { tier: 'POWERED BY', slot: 'Open Sponsorship Slot' },
-              { tier: 'GAMING PARTNER', slot: 'Open Sponsorship Slot' },
-              { tier: 'COMMUNITY PARTNER', slot: 'GCETTS Alumni & Clubs' },
-            ].map((sp) => (
-              <Card key={sp.tier} className="flex flex-col items-center justify-center p-8 text-center">
+            {(dbSponsors.length > 0
+              ? dbSponsors
+              : [
+                  { id: 'def-1', tier: 'TITLE PARTNER', name: 'Texavision 2k27', logoUrl: null, websiteUrl: settings.texavision_url },
+                  { id: 'def-2', tier: 'POWERED BY', name: 'Open Sponsorship Slot', logoUrl: null, websiteUrl: null },
+                  { id: 'def-3', tier: 'GAMING PARTNER', name: 'Open Sponsorship Slot', logoUrl: null, websiteUrl: null },
+                  { id: 'def-4', tier: 'COMMUNITY PARTNER', name: 'GCETTS Alumni & Clubs', logoUrl: null, websiteUrl: null },
+                ]
+            ).map((sp) => (
+              <Card key={sp.id} brackets className="flex flex-col items-center justify-center p-7 text-center">
+                {sp.logoUrl && (
+                  <img
+                    src={sp.logoUrl}
+                    alt={sp.name}
+                    width={120}
+                    height={56}
+                    loading="lazy"
+                    className="mb-3 h-14 w-auto max-w-[140px] object-contain"
+                  />
+                )}
                 <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#22F08C]">
                   {sp.tier}
                 </span>
-                <p className="mt-2 font-sans text-lg font-semibold text-[#F2F7F4]">{sp.slot}</p>
+                {sp.websiteUrl ? (
+                  <a
+                    href={sp.websiteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 font-sans text-lg font-semibold text-[#F2F7F4] hover:text-[#22F08C]"
+                  >
+                    {sp.name}
+                  </a>
+                ) : (
+                  <p className="mt-2 font-sans text-lg font-semibold text-[#F2F7F4]">{sp.name}</p>
+                )}
               </Card>
             ))}
           </div>

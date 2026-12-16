@@ -431,7 +431,7 @@ export function MasterPortalClient({
                   : 'border border-border text-muted hover:border-glow'
               }`}
             >
-              Active: QR 1 (Akash Kundu)
+              Active: QR 1 (Bapan Mahato)
             </button>
             <button
               type="button"
@@ -442,7 +442,7 @@ export function MasterPortalClient({
                   : 'border border-border text-muted hover:border-glow'
               }`}
             >
-              Active: QR 2 (Bapan Mahato)
+              Active: QR 2 (Akash Kundu)
             </button>
           </div>
         </div>
@@ -450,8 +450,8 @@ export function MasterPortalClient({
           {(['1', '2'] as const).map((slot) => {
             const src =
               slot === '1'
-                ? qr1Data || '/asset/Akash_Qr.png'
-                : qr2Data || '/asset/Bapan_Qr.png';
+                ? qr1Data || '/asset/Bapan_Qr.png'
+                : qr2Data || '/asset/Akash_Qr.png';
             const isActive = activeQrSlot === slot;
             return (
               <div
@@ -470,7 +470,7 @@ export function MasterPortalClient({
                   )}
                   <div>
                     <p className="font-mono text-xs font-bold text-ink">
-                      QR {slot} — {slot === '1' ? 'Akash Kundu' : 'Bapan Mahato'} {isActive ? '(ACTIVE)' : ''}
+                      QR {slot} — {slot === '1' ? 'Bapan Mahato' : 'Akash Kundu'} {isActive ? '(ACTIVE)' : ''}
                     </p>
                     <p className="text-[11px] text-muted">Synced to Google Sheets settings</p>
                   </div>

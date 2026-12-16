@@ -120,8 +120,8 @@ function buildUpiPayUrl(amountPaise: number, note: string): string {
 }
 
 const QR_OWNERS: Record<'1' | '2', { name: string; label: string }> = {
-  '1': { name: 'Akash Kundu', label: 'QR 1 — Akash Kundu' },
-  '2': { name: 'Bapan Mahato', label: 'QR 2 — Bapan Mahato' },
+  '1': { name: 'Bapan Mahato', label: 'QR 1 — Bapan Mahato' },
+  '2': { name: 'Akash Kundu', label: 'QR 2 — Akash Kundu' },
 };
 
 function PaymentQrPanel({
@@ -177,7 +177,7 @@ function PaymentQrPanel({
         {amountPaise > 0 ? `SCAN TO PAY ${formatInr(amountPaise)}` : 'SELECT GAMES FOR ₹ TOTAL'}
       </span>
       <span className="font-mono text-[10px] text-[#98ABA2]">Payee: {owner.name}</span>
-      {activeQrSlot === '2' && amountPaise > 0 && (
+      {activeQrSlot === '1' && amountPaise > 0 && (
         <button
           type="button"
           onClick={() => setUseAutoAmount((prev) => !prev)}
@@ -281,8 +281,8 @@ export function AdminPortalClient({
   const [qr2Data, setQr2Data] = useState(settings.payment_qr_2_data || '');
   const activeCustomQrSrc =
     activeQrSlot === '2'
-      ? qr2Data || '/asset/Bapan_Qr.png'
-      : qr1Data || '/asset/Akash_Qr.png';
+      ? qr2Data || '/asset/Akash_Qr.png'
+      : qr1Data || '/asset/Bapan_Qr.png';
 
   // KPI Overview calculations
   const overview = useMemo(() => {

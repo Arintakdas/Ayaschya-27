@@ -31,7 +31,7 @@ export function StudentAuthForm() {
   const [phone, setPhone] = useState('');
   const [college, setCollege] = useState('GCETTS, Serampore');
   const [department, setDepartment] = useState('');
-  const [year, setYear] = useState('3rd Year');
+  const [year, setYear] = useState('');
   const [dpdpConsent, setDpdpConsent] = useState(false);
 
   useEffect(() => {
@@ -247,13 +247,21 @@ export function StudentAuthForm() {
                 <label htmlFor="s-year" className="mb-1 block font-mono text-xs uppercase text-muted">
                   Year
                 </label>
-                <input
+                <select
                   id="s-year"
                   required
                   value={year}
                   onChange={(e) => setYear(e.target.value)}
                   className={inputCls}
-                />
+                >
+                  <option value="" disabled>
+                    Select Year
+                  </option>
+                  <option value="1st">1st</option>
+                  <option value="2nd">2nd</option>
+                  <option value="3rd">3rd</option>
+                  <option value="4th">4th</option>
+                </select>
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -274,13 +282,21 @@ export function StudentAuthForm() {
                 <label htmlFor="s-dept" className="mb-1 block font-mono text-xs uppercase text-muted">
                   Department
                 </label>
-                <input
+                <select
                   id="s-dept"
                   required
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
                   className={inputCls}
-                />
+                >
+                  <option value="" disabled>
+                    Select Department
+                  </option>
+                  <option value="CSE">CSE</option>
+                  <option value="IT">IT</option>
+                  <option value="TT">TT</option>
+                  <option value="APM">APM</option>
+                </select>
               </div>
             </div>
           </>

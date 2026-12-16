@@ -2,6 +2,7 @@ const GAME_IMAGE_MAP: Record<string, string> = {
   aptitude: '/asset/APTITUDE.webp',
   'arm-wrestling': '/asset/ARM.webp',
   'ball-in-the-bucket': '/asset/BALL.webp',
+  bgmi: '/asset/bgmi.webp',
   'card-games': '/asset/Card.webp',
   carrom: '/asset/CARROM.webp',
   chess: '/asset/Chess.webp',

@@ -88,8 +88,8 @@ export function StudentPortalClient({
   }
 
   async function handleSaveSelection() {
-    if (selectedIds.length === 0) {
-      setFeedback('Select at least one game before continuing.');
+    if (selectedIds.length < 8) {
+      setFeedback(`Select at least 8 games to proceed (${selectedIds.length}/8 selected).`);
       return;
     }
     setBusy(true);
@@ -349,16 +349,20 @@ export function StudentPortalClient({
             <div>
               <h2 className="font-sans text-2xl font-bold text-ink">Choose your games</h2>
               <p className="text-sm text-muted">
-                Toggle Interested on the events you want to enter, then click Next to lock in your summary.
+                Toggle Interested on at least 8 events ({selectedIds.length}/8 minimum), then click Next to lock in your summary. Only Admin can reduce games later at the desk.
               </p>
             </div>
             <button
               type="button"
-              disabled={busy || selectedIds.length === 0}
+              disabled={busy || selectedIds.length < 8}
               onClick={handleSaveSelection}
               className="rounded-lg bg-glow px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-[#050A08] disabled:opacity-50"
             >
-              {busy ? 'SAVING...' : `Next (${selectedIds.length} Selected)`}
+              {busy
+                ? 'SAVING...'
+                : selectedIds.length < 8
+                  ? `Select ${8 - selectedIds.length} more (${selectedIds.length}/8)`
+                  : `Next (${selectedIds.length} Selected)`}
             </button>
           </div>
 

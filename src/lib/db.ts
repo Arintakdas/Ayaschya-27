@@ -548,6 +548,20 @@ export const csvDb = {
         };
       });
     },
+    async removeGameForStudent(studentId: string, gameId: string): Promise<RegistrationRecord[]> {
+      return mutateCsvTable('registrations', CSV_HEADERS.registrations, (rows) => {
+        const filtered = rows.filter(
+          (r) => !(r.userId === studentId && r.gameId === gameId)
+        );
+        const remaining = filtered
+          .filter((r) => r.userId === studentId)
+          .map(mapRegistration);
+        return {
+          rows: filtered,
+          result: remaining,
+        };
+      });
+    },
     async markAllPaidForStudent(studentId: string): Promise<void> {
       const now = new Date().toISOString();
       await mutateCsvTable('registrations', CSV_HEADERS.registrations, (rows) => ({

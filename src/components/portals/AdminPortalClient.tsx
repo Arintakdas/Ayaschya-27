@@ -470,6 +470,28 @@ export function AdminPortalClient({
     }
   }
 
+  async function handleRemovePendingGame(studentId: string, gameId: string, gameName: string) {
+    if (busy) return;
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const res = await fetch('/api/admin/students/remove-game', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+        body: JSON.stringify({ studentId, gameId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatusMsg(data.error || 'Could not remove game');
+        return;
+      }
+      setStatusMsg(`Removed ${gameName}. Updated payable total.`);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleResendEmail(studentId: string) {
     setBusy(true);
     setStatusMsg('');
@@ -1881,9 +1903,21 @@ export function AdminPortalClient({
               </p>
               <div className="max-h-36 space-y-1.5 overflow-y-auto pr-1 text-xs">
                 {pendingPayStudent.games.map((g) => (
-                  <div key={g.gameId} className="flex items-center justify-between text-[#F2F7F4]">
-                    <span>{g.name}</span>
-                    <span className="font-mono text-[#22F08C]">{formatInr(g.pricePaise)}</span>
+                  <div key={g.gameId} className="flex items-center justify-between gap-2 text-[#F2F7F4]">
+                    <span className="truncate">{g.name}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono text-[#22F08C]">{formatInr(g.pricePaise)}</span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleRemovePendingGame(pendingPayStudent.id, g.gameId, g.name)}
+                        title={`Remove ${g.name} from student`}
+                        aria-label={`Remove ${g.name}`}
+                        className="rounded border border-red-500/35 px-1.5 py-0.5 font-mono text-[10px] text-red-300 hover:bg-red-500/20 disabled:opacity-40"
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

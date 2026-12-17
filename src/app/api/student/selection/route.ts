@@ -10,7 +10,7 @@ import { recordAuditEvent } from '@/lib/security/audit';
 import { syncStudentSummarySheet } from '@/lib/student-summary';
 
 const selectionSchema = z.object({
-  gameIds: z.array(z.string().min(1)).min(1, 'Select at least one game').max(19),
+  gameIds: z.array(z.string().min(1)).min(8, 'Select at least 8 games to proceed').max(25),
 });
 
 export async function POST(request: Request) {
@@ -50,8 +50,11 @@ export async function POST(request: Request) {
     .map((id) => gameById.get(id))
     .filter((g): g is NonNullable<typeof g> => Boolean(g));
 
-  if (selectedGames.length === 0) {
-    return NextResponse.json({ error: 'No valid active games selected' }, { status: 400 });
+  if (selectedGames.length < 8) {
+    return NextResponse.json(
+      { error: 'Select at least 8 valid active games to proceed' },
+      { status: 400 }
+    );
   }
 
   // Server-side price calculation — never trust client prices

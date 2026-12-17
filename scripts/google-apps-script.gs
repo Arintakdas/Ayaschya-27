@@ -132,6 +132,64 @@ function ensureColumn_(sheet, colName) {
   sheet.getRange(1, lastCol + 1).setValue(colName);
 }
 
+function splitOrganizerRows_(sheet) {
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  if (lastRow <= 1 || lastCol === 0) return;
+
+  var values = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+  var headers = values[0].map(function (h) { return String(h).trim(); });
+  var idCol = headers.indexOf('id');
+  var nameCol = headers.indexOf('name');
+  var phoneCol = headers.indexOf('phone');
+  var waCol = headers.indexOf('whatsapp');
+  var emailCol = headers.indexOf('email');
+  var activeCol = headers.indexOf('active');
+  if (nameCol === -1) return;
+
+  var newRows = [values[0]];
+  for (var r = 1; r < values.length; r++) {
+    var row = values[r];
+    var rawName = String(row[nameCol] || '').trim();
+    if (!rawName) continue;
+
+    var names = rawName.split(/\s*(?:&&|&)\s*/).filter(function (n) { return n.trim().length > 0; });
+    if (names.length <= 1) {
+      var single = row.slice();
+      if (idCol !== -1 && !String(single[idCol] || '').trim()) {
+        single[idCol] = 'org_' + Utilities.getUuid().replace(/-/g, '').slice(0, 20);
+      }
+      if (activeCol !== -1 && String(single[activeCol] || '').trim() === '') {
+        single[activeCol] = 'TRUE';
+      }
+      newRows.push(single);
+      continue;
+    }
+
+    for (var k = 0; k < names.length; k++) {
+      var copy = row.slice();
+      copy[nameCol] = names[k].trim();
+      if (k === 0) {
+        if (idCol !== -1 && !String(copy[idCol] || '').trim()) {
+          copy[idCol] = 'org_' + Utilities.getUuid().replace(/-/g, '').slice(0, 20);
+        }
+      } else {
+        if (idCol !== -1) copy[idCol] = 'org_' + Utilities.getUuid().replace(/-/g, '').slice(0, 20);
+        if (phoneCol !== -1) copy[phoneCol] = '';
+        if (waCol !== -1) copy[waCol] = '';
+        if (emailCol !== -1) copy[emailCol] = '';
+      }
+      if (activeCol !== -1 && String(copy[activeCol] || '').trim() === '') {
+        copy[activeCol] = 'TRUE';
+      }
+      newRows.push(copy);
+    }
+  }
+
+  sheet.clearContents();
+  sheet.getRange(1, 1, newRows.length, lastCol).setValues(newRows);
+}
+
 function redesignAllSheets() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
 
@@ -142,11 +200,12 @@ function redesignAllSheets() {
     sponsors.getRange(1, 1, 1, 7).setValues([['id', 'name', 'tier', 'logoUrl', 'websiteUrl', 'sort', 'active']]);
   }
 
-  // Ensure organizers has imageUrl and linkedinUrl columns without touching existing rows
+  // Ensure organizers has imageUrl and linkedinUrl columns and split 2-name rows into single-name rows
   var organizers = ss.getSheetByName('organizers');
   if (organizers) {
     ensureColumn_(organizers, 'imageUrl');
     ensureColumn_(organizers, 'linkedinUrl');
+    splitOrganizerRows_(organizers);
   }
 
   var sheets = ss.getSheets();

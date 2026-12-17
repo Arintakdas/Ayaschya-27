@@ -1598,12 +1598,12 @@ export function AdminPortalClient({
       {/* ADD MORE GAMES + CASH / QR PAYMENT MODAL */}
       {modalStudent && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-games-modal-title"
         >
-          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[rgba(34,240,140,0.4)] bg-[#07110D] p-6 shadow-2xl space-y-5">
+          <div className="my-auto max-h-[92vh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-[rgba(34,240,140,0.4)] bg-[#07110D] p-6 shadow-2xl space-y-5">
             <div className="flex items-start justify-between gap-4 border-b border-[rgba(34,240,140,0.16)] pb-4">
               <div>
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#22F08C]">
@@ -1870,11 +1870,11 @@ export function AdminPortalClient({
       {/* PENDING STUDENT PAYMENT MODAL */}
       {pendingPayStudent && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-[rgba(34,240,140,0.4)] bg-[#07110D] p-6 space-y-4">
+          <div className="my-auto max-h-[92vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-[rgba(34,240,140,0.4)] bg-[#07110D] p-6 space-y-4">
             <div className="flex items-start justify-between">
               <div>
                 <span className="font-mono text-[10px] uppercase tracking-widest text-[#22F08C]">

@@ -58,10 +58,12 @@ describe('Admin Desk: Add More Games + Cumulative Cash/QR Payment + Mail', () =>
 });
 
 describe('Admin Bunker Sign-In: Role Passkeys', () => {
-  it('validates role passkeys for Normal Admin and Super Admin', () => {
-    expect(verifyAdminRolePasskey('FEST-ADMIN-2026-KEY', Role.ADMIN)).toBe(true);
-    expect(verifyAdminRolePasskey('FEST-SUPER-2026-KEY', Role.ADMIN)).toBe(false);
-    expect(verifyAdminRolePasskey('FEST-SUPER-2026-KEY', Role.MASTER)).toBe(true);
-    expect(verifyAdminRolePasskey('FEST-ADMIN-2026-KEY', Role.MASTER)).toBe(false);
+  it('validates role passkeys for Admin and Master Control', () => {
+    const adminKey = process.env.ADMIN_AUTH_KEY || process.env.ADMIN_INVITE_CODE || 'FEST-ADMIN-2026-KEY';
+    const superKey = process.env.SUPERADMIN_AUTH_KEY || 'FEST-MASTER-2026-KEY';
+    expect(verifyAdminRolePasskey(adminKey, Role.ADMIN)).toBe(true);
+    expect(verifyAdminRolePasskey(superKey, Role.ADMIN)).toBe(false);
+    expect(verifyAdminRolePasskey(superKey, Role.MASTER)).toBe(true);
+    expect(verifyAdminRolePasskey(adminKey, Role.MASTER)).toBe(false);
   });
 });

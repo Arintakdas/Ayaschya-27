@@ -8,7 +8,7 @@ export function verifyAdminRolePasskey(providedKey: string, role: Role): boolean
   if (!trimmed) return false;
 
   if (role === Role.MASTER) {
-    const expectedSuperKey = process.env.SUPERADMIN_AUTH_KEY || 'FEST-SUPER-2026-KEY';
+    const expectedSuperKey = process.env.SUPERADMIN_AUTH_KEY || 'FEST-MASTER-2026-KEY';
     return safeEqual(trimmed, expectedSuperKey);
   }
 
@@ -24,11 +24,11 @@ export function verifyAdminRolePasskey(providedKey: string, role: Role): boolean
 export function getDefaultAdminSeeds() {
   return [
     {
-      name: process.env.DEFAULT_SUPERADMIN_NAME || 'Super Admin',
+      name: process.env.DEFAULT_SUPERADMIN_NAME || 'Master Control',
       email: (process.env.DEFAULT_SUPERADMIN_EMAIL || 'anushkasaha880+super@gmail.com').toLowerCase(),
       legacyEmail: 'superadmin@ayaschya.gcetts.ac.in',
-      password: process.env.DEFAULT_SUPERADMIN_PASSWORD || 'SuperAdmin@2026',
-      passkey: process.env.SUPERADMIN_AUTH_KEY || 'FEST-SUPER-2026-KEY',
+      password: process.env.DEFAULT_SUPERADMIN_PASSWORD || 'Master@2026',
+      passkey: process.env.SUPERADMIN_AUTH_KEY || 'FEST-Master-2026-KEY',
       role: Role.MASTER,
       displayRole: 'superadmin' as const,
     },

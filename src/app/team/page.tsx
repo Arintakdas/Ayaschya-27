@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowLeft, Code2, GraduationCap, Linkedin, Shield, Users } from 'lucide-react';
+import { ArrowLeft, Code2, GraduationCap, Linkedin, Shield } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
+import { getDriveTeamPhotoMap, matchDriveTeamPhoto } from '@/lib/drive-team-photos';
 import { getOrganizersByWing, getSiteSettings } from '@/lib/site-data';
 
 export const revalidate = 60;
@@ -111,7 +112,26 @@ function MemberGrid({
 }
 
 export default async function TeamPage() {
-  const [organizers, settings] = await Promise.all([getOrganizersByWing(), getSiteSettings()]);
+  const [organizers, settings, driveMap] = await Promise.all([
+    getOrganizersByWing(),
+    getSiteSettings(),
+    getDriveTeamPhotoMap(),
+  ]);
+
+  const fallbackDeveloper: MemberCardItem = {
+    id: 'dev-lead',
+    name: 'Arintak Das',
+    roleTitle: 'Lead Developer & Security Architect',
+    className: 'Developer',
+    phone: null,
+    email: 'arintakdas@gmail.com',
+    imageUrl: matchDriveTeamPhoto('Arintak Das', driveMap),
+    linkedinUrl: null,
+    wingLabel: 'Developer',
+  };
+
+  const developerCards =
+    organizers.developers.length > 0 ? organizers.developers : [fallbackDeveloper];
 
   const coordinatorsAndOrganizers = [
     ...organizers.general.map((p) => ({ ...p, wingLabel: 'General Wing' })),
@@ -171,25 +191,7 @@ export default async function TeamPage() {
             Developers
           </h2>
         </div>
-        {organizers.developers.length > 0 ? (
-          <MemberGrid items={organizers.developers} badgeLabel="Developer" />
-        ) : (
-          <Card brackets className="bg-[#050A08]/65 p-5 backdrop-blur-md">
-            <div className="flex items-start gap-3">
-              <Users className="mt-0.5 h-5 w-5 shrink-0 text-[#22F08C]" aria-hidden="true" />
-              <div className="space-y-1">
-                <p className="font-sans text-base font-bold text-[#F2F7F4]">
-                  {settings.credit_text || 'Ayaschya 27 Engineering Team'}
-                </p>
-                <p className="font-mono text-xs text-[#98ABA2]">
-                  Add rows with <code className="text-[#22F08C]">wing = DEVELOPER</code> in the{' '}
-                  <code className="text-[#22F08C]">organizers</code> tab of your Google Sheet to
-                  list individual developers here.
-                </p>
-              </div>
-            </div>
-          </Card>
-        )}
+        <MemberGrid items={developerCards} badgeLabel="Developer" />
       </section>
     </div>
   );

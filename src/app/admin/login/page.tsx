@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { LoginShell } from '@/components/auth/LoginShell';
 import { AdminAuthForm } from '@/components/auth/AdminAuthForm';
-import { getActiveGames } from '@/lib/site-data';
 import { getDefaultAdminSeeds } from '@/lib/security/admin-otp';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +11,6 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminLoginPage() {
-  const games = await getActiveGames();
   const isDev = process.env.NODE_ENV !== 'production';
   const defaultAccounts = isDev
     ? getDefaultAdminSeeds().map((a) => ({
@@ -24,7 +22,7 @@ export default async function AdminLoginPage() {
     : [];
 
   return (
-    <LoginShell games={games} portalLabel="// ADMIN BUNKER SIGN IN" vaultStyled>
+    <LoginShell portalLabel="ADMIN BUNKER SIGN IN" vaultStyled>
       <AdminAuthForm defaultAccounts={defaultAccounts} />
     </LoginShell>
   );

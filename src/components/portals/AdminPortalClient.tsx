@@ -1337,6 +1337,7 @@ export function AdminPortalClient({
                     <option value={Wing.GAMES}>Games</option>
                     <option value={Wing.CULTURAL}>Cultural</option>
                     <option value={Wing.CLASS_REP}>Class Rep</option>
+                    <option value={Wing.DEVELOPER}>Developer</option>
                   </select>
                   <input
                     placeholder="Class (if CR)"

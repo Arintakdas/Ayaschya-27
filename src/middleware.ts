@@ -12,7 +12,7 @@ export function middleware(request: NextRequest) {
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isProd ? '' : " 'unsafe-eval'"}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    "img-src 'self' data: blob: https://*.googleusercontent.com https://drive.google.com https:",
     "font-src 'self' data:",
     "connect-src 'self' https://api.razorpay.com",
     "frame-src https://api.razorpay.com https://checkout.razorpay.com",

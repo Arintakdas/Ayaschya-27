@@ -6,8 +6,8 @@ import { sendPasswordResetEmail } from '@/lib/email';
 
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
-  const rl = checkRateLimit(`forgot:${ip}`, 10, 15 * 60 * 1000);
-  if (!rl.allowed) {
+  const ipRl = checkRateLimit(`forgot-ip:${ip}`, 200, 15 * 60 * 1000);
+  if (!ipRl.allowed) {
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
   }
 
@@ -16,7 +16,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Email required' }, { status: 400 });
   }
 
-  const user = await csvDb.users.findByEmail(email.trim().toLowerCase());
+  const normalizedEmail = email.trim().toLowerCase();
+  const acctRl = checkRateLimit(`forgot:${ip}:${normalizedEmail}`, 5, 15 * 60 * 1000);
+  if (!acctRl.allowed) {
+    return NextResponse.json({ error: 'Too many reset requests for this email. Please wait.' }, { status: 429 });
+  }
+
+  const user = await csvDb.users.findByEmail(normalizedEmail);
   let devResetUrl: string | undefined;
 
   if (user && !user.deletedAt) {

@@ -18,7 +18,7 @@ function cleanEnv(raw: string | undefined): string {
 
 async function deliverOnce(payload: EmailPayload): Promise<void> {
   const resendKey = cleanEnv(process.env.RESEND_API_KEY);
-  const from = cleanEnv(process.env.EMAIL_FROM) || 'Ayaschya 27 <noreply@ayaschya.gcetts.ac.in>';
+  const from = cleanEnv(process.env.EMAIL_FROM) || 'Ayaschya 27 <ayaschya1908@gcetts.ac.in>';
 
   if (resendKey) {
     const res = await fetch('https://api.resend.com/emails', {
@@ -75,6 +75,7 @@ async function deliverOnce(payload: EmailPayload): Promise<void> {
         subject: payload.subject,
         text: payload.text,
         html: payload.html,
+        replyTo: 'ayaschya1908@gcetts.ac.in',
         secret: cleanEnv(process.env.GOOGLE_SHEETS_WEBAPP_SECRET),
       }),
     });

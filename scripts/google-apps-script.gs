@@ -45,6 +45,7 @@ function doPost(e) {
       body: body.text || '',
       htmlBody: body.html || '',
       name: 'Ayaschya 27 — GCETTS',
+      replyTo: body.replyTo || 'ayaschya1908@gcetts.ac.in',
     });
     return ContentService.createTextOutput(JSON.stringify({ ok: true, emailed: true }))
       .setMimeType(ContentService.MimeType.JSON);

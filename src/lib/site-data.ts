@@ -1,5 +1,7 @@
 import { csvDb } from './db';
-import { Wing } from './types';
+import { getDriveTeamPhotoMap, matchDriveTeamPhoto } from './drive-team-photos';
+import { normalizeImageUrl } from './game-media';
+import { OrganizerRecord, Wing } from './types';
 
 export interface SiteSettingsMap {
   site_title: string;
@@ -95,9 +97,65 @@ export async function getActiveSponsors() {
   }
 }
 
+function splitFieldValues(raw: string | null | undefined, count: number): Array<string | null> {
+  if (!raw) return Array.from({ length: count }, () => null);
+  const parts = raw
+    .split(/\s*(?:&&|\||,)\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length <= 1) {
+    return Array.from({ length: count }, (_, idx) => (idx === 0 ? parts[0] || null : null));
+  }
+  return Array.from({ length: count }, (_, idx) => parts[idx] || null);
+}
+
+function splitAndEnrichOrganizers(
+  rows: OrganizerRecord[],
+  driveMap: Map<string, string>
+): OrganizerRecord[] {
+  const result: OrganizerRecord[] = [];
+  for (const row of rows) {
+    const names = row.name
+      .split(/\s*(?:&&|&|,|\||\/)\s*/)
+      .map((n) => n.trim())
+      .filter(Boolean);
+
+    const safeNames = names.length > 0 ? names : [row.name];
+    const phones = splitFieldValues(row.phone, safeNames.length);
+    const whatsapps = splitFieldValues(row.whatsapp, safeNames.length);
+    const emails = splitFieldValues(row.email, safeNames.length);
+    const images = splitFieldValues(row.imageUrl, safeNames.length);
+    const linkedins = splitFieldValues(row.linkedinUrl, safeNames.length);
+
+    safeNames.forEach((personName, idx) => {
+      const explicitImg = normalizeImageUrl(images[idx]);
+      const driveImg = matchDriveTeamPhoto(personName, driveMap);
+      const rawLinkedin = linkedins[idx];
+      const linkedinUrl =
+        rawLinkedin && /^https?:\/\//i.test(rawLinkedin) ? rawLinkedin : null;
+
+      result.push({
+        ...row,
+        id: safeNames.length > 1 ? `${row.id}__${idx}` : row.id,
+        name: personName,
+        phone: phones[idx],
+        whatsapp: whatsapps[idx],
+        email: emails[idx],
+        imageUrl: explicitImg || driveImg || null,
+        linkedinUrl,
+      });
+    });
+  }
+  return result;
+}
+
 export async function getOrganizersByWing() {
   try {
-    const all = await csvDb.organizers.listActive();
+    const [raw, driveMap] = await Promise.all([
+      csvDb.organizers.listActive(),
+      getDriveTeamPhotoMap(),
+    ]);
+    const all = splitAndEnrichOrganizers(raw, driveMap);
     return {
       general: all.filter((o) => o.wing === Wing.GENERAL),
       finance: all.filter((o) => o.wing === Wing.FINANCE),

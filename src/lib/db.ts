@@ -72,7 +72,7 @@ export const CSV_HEADERS = {
   ],
   organizers: [
     'id', 'name', 'roleTitle', 'wing', 'className', 'phone', 'whatsapp',
-    'email', 'imageUrl', 'sort', 'active',
+    'email', 'imageUrl', 'linkedinUrl', 'sort', 'active',
   ],
   sponsors: [
     'id', 'name', 'tier', 'logoUrl', 'websiteUrl', 'sort', 'active',
@@ -226,6 +226,7 @@ function mapOrganizer(r: Record<string, string>): OrganizerRecord {
     whatsapp: nullable(r.whatsapp),
     email: nullable(r.email),
     imageUrl: nullable(r.imageUrl),
+    linkedinUrl: nullable(r.linkedinUrl),
     sort: toInt(r.sort, 0),
     active: r.active !== 'false',
   };

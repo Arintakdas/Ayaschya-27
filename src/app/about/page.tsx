@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Mail, MessageCircle, Phone } from 'lucide-react';
+import { Linkedin, Mail, MessageCircle, Phone } from 'lucide-react';
 import { HazardDivider } from '@/components/ui/HazardDivider';
 import { getOrganizersByWing, getSiteSettings } from '@/lib/site-data';
 
@@ -26,6 +26,7 @@ function OrganizerAvatar({ name, imageUrl }: { name: string; imageUrl: string | 
         width={56}
         height={56}
         loading="lazy"
+        referrerPolicy="no-referrer"
         className="h-14 w-14 shrink-0 rounded-full border border-[rgba(34,240,140,0.35)] object-cover"
       />
     );
@@ -111,6 +112,16 @@ export default async function AboutPage() {
                               <Mail className="h-3 w-3" aria-hidden="true" /> Mail
                             </a>
                           )}
+                          {m.linkedinUrl && (
+                            <a
+                              href={m.linkedinUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-silver-green hover:text-glow"
+                            >
+                              <Linkedin className="h-3 w-3" aria-hidden="true" /> LinkedIn
+                            </a>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -166,6 +177,16 @@ export default async function AboutPage() {
                     className="inline-flex items-center gap-1 rounded border border-border bg-bg px-2.5 py-1 text-silver-green hover:border-glow hover:text-glow"
                   >
                     <Mail className="h-3 w-3" aria-hidden="true" /> Mail
+                  </a>
+                )}
+                {cr.linkedinUrl && (
+                  <a
+                    href={cr.linkedinUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded border border-border bg-bg px-2.5 py-1 text-silver-green hover:border-glow hover:text-glow"
+                  >
+                    <Linkedin className="h-3 w-3" aria-hidden="true" /> LinkedIn
                   </a>
                 )}
               </div>

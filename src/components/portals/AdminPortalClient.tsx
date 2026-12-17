@@ -110,19 +110,26 @@ function formatInr(paise: number) {
   return Number.isInteger(rupees) ? `₹${rupees}` : `₹${rupees.toFixed(2)}`;
 }
 
-const UPI_ID = 'bapanmahata65-2@okhdfcbank';
-const UPI_PAYEE_NAME = 'Bapan Mahata';
-const UPI_AID = 'uGICAgMCahuz8WQ';
-
-function buildUpiPayUrl(amountPaise: number, note: string): string {
-  const rupees = (amountPaise / 100).toFixed(2);
-  return `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_PAYEE_NAME)}&aid=${encodeURIComponent(UPI_AID)}&am=${rupees}&cu=INR&tn=${encodeURIComponent(note)}`;
-}
-
-const QR_OWNERS: Record<'1' | '2', { name: string; label: string }> = {
-  '1': { name: 'Bapan Mahato', label: 'QR 1 — Bapan Mahato' },
-  '2': { name: 'Akash Kundu', label: 'QR 2 — Akash Kundu' },
+const QR_OWNERS: Record<'1' | '2', { name: string; label: string; upiId: string; aid?: string }> = {
+  '1': {
+    name: 'Bapan Mahato',
+    label: 'QR 1 — Bapan Mahato',
+    upiId: 'bapanmahata65-2@okhdfcbank',
+    aid: 'uGICAgMCahuz8WQ',
+  },
+  '2': {
+    name: 'Akash Kundu',
+    label: 'QR 2 — Akash Kundu',
+    upiId: 'akashkundu571-1@oksbi',
+  },
 };
+
+function buildUpiPayUrl(amountPaise: number, note: string, slot: '1' | '2'): string {
+  const owner = QR_OWNERS[slot];
+  const rupees = (amountPaise / 100).toFixed(2);
+  const aidPart = owner.aid ? `&aid=${encodeURIComponent(owner.aid)}` : '';
+  return `upi://pay?pa=${encodeURIComponent(owner.upiId)}&pn=${encodeURIComponent(owner.name)}${aidPart}&am=${rupees}&cu=INR&tn=${encodeURIComponent(note)}`;
+}
 
 function PaymentQrPanel({
   amountPaise,
@@ -135,7 +142,7 @@ function PaymentQrPanel({
   activeQrSlot: '1' | '2';
   customQrSrc: string;
 }) {
-  const [useAutoAmount, setUseAutoAmount] = useState(false);
+  const [useAutoAmount, setUseAutoAmount] = useState(true);
   const [autoQrDataUrl, setAutoQrDataUrl] = useState('');
 
   useEffect(() => {
@@ -143,14 +150,14 @@ function PaymentQrPanel({
       setAutoQrDataUrl('');
       return;
     }
-    QRCode.toDataURL(buildUpiPayUrl(amountPaise, note), {
+    QRCode.toDataURL(buildUpiPayUrl(amountPaise, note, activeQrSlot), {
       width: 200,
       margin: 2,
       color: { dark: '#050A08', light: '#F2F7F4' },
     })
       .then(setAutoQrDataUrl)
       .catch(() => setAutoQrDataUrl(''));
-  }, [useAutoAmount, amountPaise, note]);
+  }, [useAutoAmount, amountPaise, note, activeQrSlot]);
 
   const showingDynamic = useAutoAmount && amountPaise > 0 && Boolean(autoQrDataUrl);
   const owner = QR_OWNERS[activeQrSlot];
@@ -176,8 +183,8 @@ function PaymentQrPanel({
       <span className="font-mono text-[10px] font-bold text-[#22F08C]">
         {amountPaise > 0 ? `SCAN TO PAY ${formatInr(amountPaise)}` : 'SELECT GAMES FOR ₹ TOTAL'}
       </span>
-      <span className="font-mono text-[10px] text-[#98ABA2]">Payee: {owner.name}</span>
-      {activeQrSlot === '1' && amountPaise > 0 && (
+      <span className="font-mono text-[10px] text-[#98ABA2]">{owner.upiId}</span>
+      {amountPaise > 0 && (
         <button
           type="button"
           onClick={() => setUseAutoAmount((prev) => !prev)}
@@ -258,6 +265,7 @@ export function AdminPortalClient({
   const [orgPhone, setOrgPhone] = useState(selectedOrg?.phone || '');
   const [orgEmail, setOrgEmail] = useState(selectedOrg?.email || '');
   const [orgImageUrl, setOrgImageUrl] = useState(selectedOrg?.imageUrl || '');
+  const [orgLinkedinUrl, setOrgLinkedinUrl] = useState(selectedOrg?.linkedinUrl || '');
   const [orgSort, setOrgSort] = useState(String(selectedOrg?.sort ?? orgList.length + 1));
 
   // Sponsors state
@@ -592,6 +600,7 @@ export function AdminPortalClient({
       setOrgPhone('');
       setOrgEmail('');
       setOrgImageUrl('');
+      setOrgLinkedinUrl('');
       setOrgSort(String(orgList.length + 1));
       return;
     }
@@ -604,6 +613,7 @@ export function AdminPortalClient({
     setOrgPhone(found.phone || '');
     setOrgEmail(found.email || '');
     setOrgImageUrl(found.imageUrl || '');
+    setOrgLinkedinUrl(found.linkedinUrl || '');
     setOrgSort(String(found.sort));
   }
 
@@ -676,6 +686,7 @@ export function AdminPortalClient({
           phone: orgPhone || null,
           email: orgEmail || null,
           imageUrl: orgImageUrl || null,
+          linkedinUrl: orgLinkedinUrl || null,
           sort: Number(orgSort) || 0,
           active: true,
         }),
@@ -1348,6 +1359,12 @@ export function AdminPortalClient({
                     />
                   </label>
                 </div>
+                <input
+                  placeholder="LinkedIn URL (https://linkedin.com/in/...)"
+                  value={orgLinkedinUrl}
+                  onChange={(e) => setOrgLinkedinUrl(e.target.value)}
+                  className="w-full rounded-lg border border-[rgba(34,240,140,0.2)] bg-[#050A08] px-3 py-2 text-xs text-[#F2F7F4]"
+                />
                 {orgImageUrl && (
                   <div className="flex items-center gap-3 rounded-lg border border-[rgba(34,240,140,0.16)] bg-[#050A08] p-2">
                     <img

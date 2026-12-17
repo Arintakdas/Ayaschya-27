@@ -25,20 +25,7 @@ interface SiteFooterProps {
   };
 }
 
-export function SiteFooter({ settings, organizers }: SiteFooterProps) {
-  const allWingContacts = [
-    ...organizers.general,
-    ...organizers.finance,
-    ...organizers.games,
-    ...organizers.cultural,
-  ];
-
-  const wingSections = [
-    { label: 'General Wing', items: organizers.general },
-    { label: 'Finance Wing', items: organizers.finance },
-    { label: 'Games Wing', items: organizers.games },
-    { label: 'Cultural Wing', items: organizers.cultural },
-  ];
+export function SiteFooter({ settings }: SiteFooterProps) {
 
   return (
     <footer className="mt-16 border-t border-border bg-card text-ink">
@@ -132,69 +119,16 @@ export function SiteFooter({ settings, organizers }: SiteFooterProps) {
                   {settings.contact_email}
                 </a>
               </p>
-              {allWingContacts.slice(0, 3).map((person) => (
-                <div key={person.id} className="flex items-start gap-2">
-                  <Phone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-glow" aria-hidden="true" />
-                  <div>
-                    <span className="font-medium text-ink">{person.name}</span>
-                    {person.phone && (
-                      <span className="block font-mono text-[11px] text-muted">
-                        {person.phone}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
+              {settings.contact_phone && settings.contact_phone !== 'TBA' && (
+                <p className="flex items-center gap-2">
+                  <Phone className="h-3.5 w-3.5 shrink-0 text-glow" aria-hidden="true" />
+                  <a href={`tel:${settings.contact_phone}`} className="font-mono text-[11px] hover:text-glow">
+                    {settings.contact_phone}
+                  </a>
+                </p>
+              )}
             </div>
           </div>
-        </div>
-
-        {/* Student Welfare Committee by Wing */}
-        <div className="mt-10 border-t border-border pt-8">
-          <h2 className="mb-4 font-mono text-xs font-bold uppercase tracking-widest text-glow">
-            Student Welfare Committee
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {wingSections.map((wing) => (
-              <div key={wing.label} className="rounded-md border border-border bg-bg/60 p-3">
-                <h3 className="mb-2 font-mono text-[11px] font-bold uppercase tracking-wider text-silver-green">
-                  {wing.label}
-                </h3>
-                {wing.items.length === 0 ? (
-                  <p className="text-xs text-muted">To be updated in Admin</p>
-                ) : (
-                  <ul className="space-y-1.5 text-xs">
-                    {wing.items.map((o) => (
-                      <li key={o.id}>
-                        <span className="font-medium text-ink">{o.name}</span>
-                        <span className="block text-[11px] text-muted">{o.roleTitle}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Organizers (Class Representatives) */}
-        <div className="mt-8 border-t border-border pt-6">
-          <h2 className="mb-3 font-mono text-xs font-bold uppercase tracking-widest text-glow">
-            Organizers (Class Representatives)
-          </h2>
-          {organizers.classReps.length === 0 ? (
-            <p className="text-xs text-muted">Class representatives editable in Admin portal.</p>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
-              {organizers.classReps.map((cr) => (
-                <div key={cr.id} className="rounded border border-border bg-bg/50 px-3 py-2 text-xs">
-                  <p className="font-semibold text-ink">{cr.name}</p>
-                  <p className="font-mono text-[11px] text-glow">{cr.className || 'GCETTS'}</p>
-                  {cr.phone && <p className="font-mono text-[11px] text-muted">{cr.phone}</p>}
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Bottom bar */}

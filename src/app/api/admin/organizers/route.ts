@@ -10,12 +10,13 @@ const organizerSchema = z.object({
   id: z.string().optional(),
   name: z.string().trim().min(2).max(100),
   roleTitle: z.string().trim().min(2).max(100),
-  wing: z.enum(['GENERAL', 'FINANCE', 'GAMES', 'CULTURAL', 'CLASS_REP']),
+  wing: z.enum(['GENERAL', 'FINANCE', 'GAMES', 'CULTURAL', 'CLASS_REP', 'DEVELOPER']),
   className: z.string().trim().max(80).nullable().optional(),
   phone: z.string().trim().max(30).nullable().optional(),
   whatsapp: z.string().trim().max(30).nullable().optional(),
   email: z.string().trim().max(160).nullable().optional(),
   imageUrl: z.string().trim().max(500).nullable().optional(),
+  linkedinUrl: z.string().trim().max(500).nullable().optional(),
   sort: z.number().int().min(0).max(999).default(0),
   active: z.boolean().default(true),
 });
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
     whatsapp: d.whatsapp || null,
     email: d.email || null,
     imageUrl: d.imageUrl || null,
+    linkedinUrl: d.linkedinUrl || null,
     sort: d.sort,
     active: d.active,
   });

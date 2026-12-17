@@ -221,6 +221,7 @@ export interface OrganizerRecord {
   whatsapp: string | null;
   email: string | null;
   imageUrl: string | null;
+  linkedinUrl: string | null;
   sort: number;
   active: boolean;
 }

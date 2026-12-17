@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowLeft, Code2, GraduationCap, Shield, Users } from 'lucide-react';
+import { ArrowLeft, Code2, GraduationCap, Linkedin, Shield, Users } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { getOrganizersByWing, getSiteSettings } from '@/lib/site-data';
 
@@ -19,6 +19,40 @@ interface MemberCardItem {
   className: string | null;
   phone: string | null;
   email: string | null;
+  imageUrl: string | null;
+  linkedinUrl: string | null;
+  wingLabel?: string;
+}
+
+function MemberAvatar({ name, imageUrl }: { name: string; imageUrl: string | null }) {
+  const initials = name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || '')
+    .join('');
+
+  if (imageUrl) {
+    return (
+      <img
+        src={imageUrl}
+        alt={name}
+        width={56}
+        height={56}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        className="h-14 w-14 shrink-0 rounded-full border border-[rgba(34,240,140,0.4)] object-cover"
+      />
+    );
+  }
+
+  return (
+    <div
+      aria-hidden="true"
+      className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[rgba(34,240,140,0.25)] bg-[#050A08] font-mono text-sm font-bold text-[#22F08C]"
+    >
+      {initials || 'GC'}
+    </div>
+  );
 }
 
 function MemberGrid({
@@ -40,19 +74,34 @@ function MemberGrid({
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((person) => (
         <Card key={person.id} brackets className="bg-[#050A08]/65 p-5 backdrop-blur-md">
-          <span className="inline-block rounded border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#22F08C]">
-            {person.className || badgeLabel}
-          </span>
-          <h3 className="mt-2.5 font-sans text-lg font-bold text-[#F2F7F4]">{person.name}</h3>
-          <p className="font-mono text-xs text-[#C2D4CA]">{person.roleTitle}</p>
-          <div className="mt-3 space-y-1 font-mono text-[11px] text-[#98ABA2]">
-            {person.phone && <p>{person.phone}</p>}
+          <div className="flex items-center gap-3.5">
+            <MemberAvatar name={person.name} imageUrl={person.imageUrl} />
+            <div className="min-w-0">
+              <span className="inline-block rounded border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#22F08C]">
+                {person.wingLabel || person.className || badgeLabel}
+              </span>
+              <h3 className="mt-1.5 truncate font-sans text-lg font-bold text-[#F2F7F4]">
+                {person.name}
+              </h3>
+              <p className="truncate font-mono text-xs text-[#C2D4CA]">{person.roleTitle}</p>
+            </div>
+          </div>
+          <div className="mt-3.5 flex flex-wrap items-center gap-3 font-mono text-[11px] text-[#98ABA2]">
+            {person.phone && <span>{person.phone}</span>}
             {person.email && (
-              <p className="truncate">
-                <a href={`mailto:${person.email}`} className="hover:text-[#22F08C]">
-                  {person.email}
-                </a>
-              </p>
+              <a href={`mailto:${person.email}`} className="truncate hover:text-[#22F08C]">
+                {person.email}
+              </a>
+            )}
+            {person.linkedinUrl && (
+              <a
+                href={person.linkedinUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded border border-[rgba(34,240,140,0.3)] px-2 py-0.5 text-[#22F08C] hover:bg-[#22F08C] hover:text-[#050A08]"
+              >
+                <Linkedin className="h-3 w-3" aria-hidden="true" /> LinkedIn
+              </a>
             )}
           </div>
         </Card>
@@ -100,27 +149,7 @@ export default async function TeamPage() {
             Student Welfare Committee In-Charge
           </h2>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {coordinatorsAndOrganizers.map((person) => (
-            <Card key={person.id} brackets className="bg-[#050A08]/65 p-5 backdrop-blur-md">
-              <span className="inline-block rounded border border-[rgba(34,240,140,0.3)] bg-[#050A08] px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#22F08C]">
-                {person.wingLabel}
-              </span>
-              <h3 className="mt-2.5 font-sans text-lg font-bold text-[#F2F7F4]">{person.name}</h3>
-              <p className="font-mono text-xs text-[#C2D4CA]">{person.roleTitle}</p>
-              <div className="mt-3 space-y-1 font-mono text-[11px] text-[#98ABA2]">
-                {person.phone && <p>{person.phone}</p>}
-                {person.email && (
-                  <p className="truncate">
-                    <a href={`mailto:${person.email}`} className="hover:text-[#22F08C]">
-                      {person.email}
-                    </a>
-                  </p>
-                )}
-              </div>
-            </Card>
-          ))}
-        </div>
+        <MemberGrid items={coordinatorsAndOrganizers} badgeLabel="Committee" />
       </section>
 
       {/* 2. Organizers (Class Representatives) */}

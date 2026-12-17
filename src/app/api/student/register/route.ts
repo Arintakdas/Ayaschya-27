@@ -22,6 +22,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid CSRF token' }, { status: 403 });
   }
 
+  const existingPayment = await csvDb.payments.findByStudentId(session.userId);
+  if (existingPayment?.status === 'PAID') {
+    return NextResponse.json(
+      { error: 'Selection is locked because your payment is already confirmed.' },
+      { status: 409 }
+    );
+  }
+
   const { gameId, teamId } = (await request.json().catch(() => ({}))) as {
     gameId?: string;
     teamId?: string;

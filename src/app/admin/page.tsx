@@ -61,7 +61,9 @@ export default async function AdminPortalPage() {
       .filter((g) => g.paymentStatus === PaymentStatus.PAID || g.paymentStatus === PaymentStatus.FREE)
       .reduce((sum, g) => sum + g.pricePaise, 0);
     const paidTotalPaise =
-      paidFromRegsPaise > 0 ? paidFromRegsPaise : pay?.status === 'PAID' ? pay.amountPaise : 0;
+      pay?.status === 'PAID'
+        ? Math.max(pay.amountPaise, paidFromRegsPaise)
+        : paidFromRegsPaise;
 
     const emailLog =
       emailLogs.find((e) => e.to === s.email && e.template === 'PAYMENT_CONFIRMATION') ?? null;

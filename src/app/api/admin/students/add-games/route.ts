@@ -47,10 +47,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Student not found' }, { status: 404 });
   }
 
-  const [allGames, existingRegs] = await Promise.all([
+  const [allGames, existingRegs, existingPayment] = await Promise.all([
     csvDb.games.listAll(),
     csvDb.registrations.listByUserId(student.id),
+    csvDb.payments.findByStudentId(student.id),
   ]);
+
+  if (
+    existingPayment?.status !== 'PAID' &&
+    existingRegs.some((r) => r.paymentStatus === PaymentStatus.PENDING)
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          'Selective payment is disabled. Confirm the student’s pending payment for all selected games first.',
+      },
+      { status: 409 }
+    );
+  }
 
   const gameById = new Map(allGames.map((g) => [g.id, g]));
   const selectedGames = uniqueGameIds

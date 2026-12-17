@@ -1104,13 +1104,15 @@ export function AdminPortalClient({
 
                       <td className="py-3.5 align-top text-right">
                         <div className="flex flex-col items-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openAddGamesModal(s.id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(34,240,140,0.5)] bg-[rgba(34,240,140,0.12)] px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-[#22F08C] transition-all hover:bg-[#22F08C] hover:text-[#050A08]"
-                          >
-                            <Plus className="h-3.5 w-3.5" /> Add Games
-                          </button>
+                          {s.status !== 'PENDING' && (
+                            <button
+                              type="button"
+                              onClick={() => openAddGamesModal(s.id)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(34,240,140,0.5)] bg-[rgba(34,240,140,0.12)] px-3 py-1.5 font-mono text-[11px] font-bold uppercase text-[#22F08C] transition-all hover:bg-[#22F08C] hover:text-[#050A08]"
+                            >
+                              <Plus className="h-3.5 w-3.5" /> Add Games
+                            </button>
+                          )}
 
                           {s.status === 'PENDING' && s.games.length > 0 && (
                             <button

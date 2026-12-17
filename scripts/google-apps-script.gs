@@ -1,8 +1,160 @@
 /**
- * Google Apps Script Web App for Ayaschya 27 (Database + Free Email via MailApp)
+ * Google Apps Script Web App for Ayaschya 27 (Database + Free Email via MailApp + Sheet Redesign)
  * Deploy as Web App -> Execute as: Me, Who has access: Anyone
  * Set Script Property: WEBAPP_SECRET = <matching GOOGLE_SHEETS_WEBAPP_SECRET>
  */
+
+var PRIMARY_TABS = {
+  student_summary: '#22F08C',
+  games: '#22F08C',
+  organizers: '#22F08C',
+  sponsors: '#22F08C',
+  payments: '#0B7A3E',
+  registrations: '#0B7A3E',
+  users: '#0B7A3E',
+  settings: '#475569',
+  email_logs: '#475569',
+  audit_log: '#475569',
+};
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('Ayaschya 27')
+    .addItem('Redesign & Format All Sheets', 'redesignAllSheets')
+    .addToUi();
+}
+
+function styleSheet_(sheet) {
+  var lastRow = Math.max(sheet.getLastRow(), 1);
+  var lastCol = Math.max(sheet.getLastColumn(), 1);
+
+  sheet.setFrozenRows(1);
+  sheet.setHiddenGridlines(false);
+
+  var tabColor = PRIMARY_TABS[sheet.getName()];
+  if (tabColor) {
+    sheet.setTabColor(tabColor);
+  }
+
+  // Header styling: Dark bunker emerald + neon green bold text
+  var headerRange = sheet.getRange(1, 1, 1, lastCol);
+  headerRange
+    .setBackground('#0A1913')
+    .setFontColor('#39FF88')
+    .setFontWeight('bold')
+    .setFontFamily('Roboto')
+    .setFontSize(10)
+    .setHorizontalAlignment('left')
+    .setVerticalAlignment('middle')
+    .setWrap(true);
+  sheet.setRowHeight(1, 34);
+
+  if (lastRow > 1) {
+    var bodyRange = sheet.getRange(2, 1, lastRow - 1, lastCol);
+    bodyRange
+      .setFontFamily('Roboto')
+      .setFontSize(10)
+      .setFontColor('#0F172A')
+      .setVerticalAlignment('middle')
+      .setWrap(true);
+
+    // Subtle alternating row colors
+    var bandings = sheet.getBandings();
+    for (var b = 0; b < bandings.length; b++) {
+      bandings[b].remove();
+    }
+    sheet
+      .getRange(1, 1, lastRow, lastCol)
+      .applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREEN, true, false);
+    headerRange.setBackground('#0A1913').setFontColor('#39FF88');
+
+    // Status conditional formatting (PAID / FREE / SENT / PENDING / FAILED)
+    var rules = [
+      SpreadsheetApp.newConditionalFormatRule()
+        .whenTextEqualTo('PAID')
+        .setBackground('#D1FAE5')
+        .setFontColor('#065F46')
+        .setBold(true)
+        .setRanges([bodyRange])
+        .build(),
+      SpreadsheetApp.newConditionalFormatRule()
+        .whenTextEqualTo('SENT')
+        .setBackground('#D1FAE5')
+        .setFontColor('#065F46')
+        .setBold(true)
+        .setRanges([bodyRange])
+        .build(),
+      SpreadsheetApp.newConditionalFormatRule()
+        .whenTextEqualTo('FREE')
+        .setBackground('#DBEAFE')
+        .setFontColor('#1E40AF')
+        .setBold(true)
+        .setRanges([bodyRange])
+        .build(),
+      SpreadsheetApp.newConditionalFormatRule()
+        .whenTextEqualTo('PENDING')
+        .setBackground('#FEF3C7')
+        .setFontColor('#92400E')
+        .setBold(true)
+        .setRanges([bodyRange])
+        .build(),
+      SpreadsheetApp.newConditionalFormatRule()
+        .whenTextEqualTo('FAILED')
+        .setBackground('#FEE2E2')
+        .setFontColor('#991B1B')
+        .setBold(true)
+        .setRanges([bodyRange])
+        .build(),
+    ];
+    sheet.setConditionalFormatRules(rules);
+  }
+
+  // Clean borders + sensible column widths
+  sheet
+    .getRange(1, 1, lastRow, lastCol)
+    .setBorder(true, true, true, true, true, true, '#CBD5E1', SpreadsheetApp.BorderStyle.SOLID);
+
+  for (var c = 1; c <= lastCol; c++) {
+    sheet.autoResizeColumn(c);
+    var w = sheet.getColumnWidth(c);
+    if (w < 110) sheet.setColumnWidth(c, 110);
+    if (w > 320) sheet.setColumnWidth(c, 320);
+  }
+}
+
+function ensureColumn_(sheet, colName) {
+  var lastCol = sheet.getLastColumn();
+  if (lastCol === 0) return;
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  for (var i = 0; i < headers.length; i++) {
+    if (String(headers[i]).trim() === colName) return;
+  }
+  sheet.getRange(1, lastCol + 1).setValue(colName);
+}
+
+function redesignAllSheets() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  // Ensure sponsors tab exists
+  var sponsors = ss.getSheetByName('sponsors');
+  if (!sponsors) {
+    sponsors = ss.insertSheet('sponsors');
+    sponsors.getRange(1, 1, 1, 7).setValues([['id', 'name', 'tier', 'logoUrl', 'websiteUrl', 'sort', 'active']]);
+  }
+
+  // Ensure organizers has imageUrl and linkedinUrl columns without touching existing rows
+  var organizers = ss.getSheetByName('organizers');
+  if (organizers) {
+    ensureColumn_(organizers, 'imageUrl');
+    ensureColumn_(organizers, 'linkedinUrl');
+  }
+
+  var sheets = ss.getSheets();
+  for (var i = 0; i < sheets.length; i++) {
+    styleSheet_(sheets[i]);
+  }
+}
+
 function doGet(e) {
   var table = (e && e.parameter && e.parameter.table) || 'games';
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -51,9 +203,18 @@ function doPost(e) {
       .setMimeType(ContentService.MimeType.JSON);
   }
 
+  // Action: Redesign & Format All Sheets
+  if (body.action === 'format_sheets') {
+    redesignAllSheets();
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, formatted: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
   // Default Action: Write Sheet Table
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName(body.table) || ss.insertSheet(body.table);
+  var existingSheet = ss.getSheetByName(body.table);
+  var isNew = !existingSheet;
+  var sheet = existingSheet || ss.insertSheet(body.table);
   sheet.clearContents();
   var matrix = [body.headers];
   for (var i = 0; i < body.rows.length; i++) {
@@ -65,6 +226,9 @@ function doPost(e) {
     matrix.push(row);
   }
   sheet.getRange(1, 1, matrix.length, body.headers.length).setValues(matrix);
+  if (isNew) {
+    styleSheet_(sheet);
+  }
   return ContentService.createTextOutput(JSON.stringify({ ok: true }))
     .setMimeType(ContentService.MimeType.JSON);
 }

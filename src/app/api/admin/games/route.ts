@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { csvDb } from '@/lib/db';
 import { Role } from '@/lib/types';
 import { getPortalSession } from '@/lib/security/session';
@@ -51,14 +51,16 @@ export async function POST(request: Request) {
     entryFeePaise: lockedEntryFeePaise,
   });
 
-  await recordAuditEvent({
-    actorId: session.userId,
-    actorRole: Role.ADMIN,
-    action: data.id ? 'ADMIN_GAME_UPDATED' : 'ADMIN_GAME_CREATED',
-    targetType: 'Game',
-    targetId: game.id,
-    details: { slug: game.slug },
-  }).catch(() => {});
+  after(async () => {
+    await recordAuditEvent({
+      actorId: session.userId,
+      actorRole: Role.ADMIN,
+      action: data.id ? 'ADMIN_GAME_UPDATED' : 'ADMIN_GAME_CREATED',
+      targetType: 'Game',
+      targetId: game.id,
+      details: { slug: game.slug },
+    }).catch(() => {});
+  });
 
   return NextResponse.json({ ok: true, game });
 }

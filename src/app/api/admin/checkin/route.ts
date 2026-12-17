@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { csvDb } from '@/lib/db';
 import { Role } from '@/lib/types';
 import { getPortalSession } from '@/lib/security/session';
@@ -54,14 +54,16 @@ export async function POST(request: Request) {
     checkedInBy: session.userId,
   });
 
-  await recordAuditEvent({
-    actorId: session.userId,
-    actorRole: Role.ADMIN,
-    action: 'ADMIN_QR_CHECKIN',
-    targetType: 'Registration',
-    targetId: reg.id,
-    details: { ticketCode: reg.ticketCode },
-  }).catch(() => {});
+  after(async () => {
+    await recordAuditEvent({
+      actorId: session.userId,
+      actorRole: Role.ADMIN,
+      action: 'ADMIN_QR_CHECKIN',
+      targetType: 'Registration',
+      targetId: reg.id,
+      details: { ticketCode: reg.ticketCode },
+    }).catch(() => {});
+  });
 
   return NextResponse.json({
     ok: true,

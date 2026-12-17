@@ -7,7 +7,7 @@ const readCache = new Map<string, { rows: Array<Record<string, string>>; expires
 const inflightReads = new Map<string, Promise<Array<Record<string, string>> | null>>();
 
 function getTableTtlMs(tableName: string): number {
-  return STATIC_TABLES.has(tableName) ? 30_000 : 5_000;
+  return STATIC_TABLES.has(tableName) ? 300_000 : 15_000;
 }
 
 function toStringRows(rows: Array<Record<string, unknown>>): Array<Record<string, string>> {

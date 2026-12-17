@@ -8,7 +8,7 @@ import { HazardDivider } from '@/components/ui/HazardDivider';
 import { getSiteSettings } from '@/lib/site-data';
 import { getGameImagePath } from '@/lib/game-media';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export async function generateMetadata({
   params,

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { csvDb } from '@/lib/db';
 import { PaymentMethod, Role } from '@/lib/types';
@@ -77,22 +77,26 @@ export async function POST(request: Request) {
   }
 
   await csvDb.registrations.markAllPaidForStudent(student.id);
-  await syncStudentSummarySheet(student.id).catch(() => {});
 
-  await recordAuditEvent({
-    actorId: session.userId,
-    actorRole: Role.ADMIN,
-    action: 'ADMIN_PAYMENT_CONFIRMED',
-    targetType: 'Payment',
-    targetId: payment.id,
-    details: {
-      studentId: student.id,
-      amountPaise: serverTotalPaise,
-      method: parsed.data.method,
-      receiptNo,
-      reference: parsed.data.reference || null,
-    },
-  }).catch(() => {});
+  after(async () => {
+    await Promise.all([
+      syncStudentSummarySheet(student.id).catch(() => {}),
+      recordAuditEvent({
+        actorId: session.userId,
+        actorRole: Role.ADMIN,
+        action: 'ADMIN_PAYMENT_CONFIRMED',
+        targetType: 'Payment',
+        targetId: payment.id,
+        details: {
+          studentId: student.id,
+          amountPaise: serverTotalPaise,
+          method: parsed.data.method,
+          receiptNo,
+          reference: parsed.data.reference || null,
+        },
+      }).catch(() => {}),
+    ]);
+  });
 
   const emailGames = regs.map((r) => {
     const g = gameById.get(r.gameId);

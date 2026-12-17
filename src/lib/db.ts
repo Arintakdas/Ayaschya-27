@@ -515,6 +515,22 @@ export const csvDb = {
         result: rec,
       }));
     },
+    async createMany(
+      items: Array<Omit<RegistrationRecord, 'id' | 'createdAt' | 'updatedAt'>>
+    ): Promise<RegistrationRecord[]> {
+      if (items.length === 0) return [];
+      const now = new Date().toISOString();
+      const recs: RegistrationRecord[] = items.map((data) => ({
+        ...data,
+        id: generateId('reg'),
+        createdAt: now,
+        updatedAt: now,
+      }));
+      return mutateCsvTable('registrations', CSV_HEADERS.registrations, (rows) => ({
+        rows: [...rows, ...(recs as unknown as Array<Record<string, unknown>>)],
+        result: recs,
+      }));
+    },
     async replaceForStudent(
       studentId: string,
       items: Array<Omit<RegistrationRecord, 'id' | 'createdAt' | 'updatedAt'>>

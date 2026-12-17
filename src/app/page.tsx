@@ -13,7 +13,7 @@ import { CATEGORY_BY_SLUG, EVENTS_CATALOG } from '@/data/events';
 import { getActiveGames, getActiveSponsors, getSiteSettings } from '@/lib/site-data';
 import { getGameImagePath } from '@/lib/game-media';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 const GALLERY_MASONRY = [
   { src: '/asset/DECODE.webp', title: 'Decode Arena', tall: true },

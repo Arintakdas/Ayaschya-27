@@ -4,7 +4,7 @@ import { ArrowLeft, Code2, GraduationCap, Linkedin, Shield, Users } from 'lucide
 import { Card } from '@/components/ui/Card';
 import { getOrganizersByWing, getSiteSettings } from '@/lib/site-data';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'Team — Student Welfare Committee, Organizers & Developers',

@@ -6,7 +6,7 @@ import { GameIcon } from '@/components/artwork/GameIcon';
 import { getActiveGames } from '@/lib/site-data';
 import { getGameImagePath } from '@/lib/game-media';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'Games and Activities',

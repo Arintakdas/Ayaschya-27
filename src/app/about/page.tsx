@@ -3,7 +3,7 @@ import { Linkedin, Mail, MessageCircle, Phone } from 'lucide-react';
 import { HazardDivider } from '@/components/ui/HazardDivider';
 import { getOrganizersByWing, getSiteSettings } from '@/lib/site-data';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'About & Organizers',

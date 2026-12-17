@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { csvDb } from '@/lib/db';
 import { PaymentStatus, Role } from '@/lib/types';
 import { getPortalSession } from '@/lib/security/session';
@@ -73,14 +73,16 @@ export async function POST(request: Request) {
     checkedInBy: null,
   });
 
-  await recordAuditEvent({
-    actorId: session.userId,
-    actorRole: Role.STUDENT,
-    action: 'GAME_REGISTRATION',
-    targetType: 'Registration',
-    targetId: registration.id,
-    details: { gameSlug: game.slug, ticketCode },
-  }).catch(() => {});
+  after(async () => {
+    await recordAuditEvent({
+      actorId: session.userId,
+      actorRole: Role.STUDENT,
+      action: 'GAME_REGISTRATION',
+      targetType: 'Registration',
+      targetId: registration.id,
+      details: { gameSlug: game.slug, ticketCode },
+    }).catch(() => {});
+  });
 
   return NextResponse.json({ ok: true, registration }, { status: 201 });
 }

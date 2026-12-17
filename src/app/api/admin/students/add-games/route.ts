@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { csvDb } from '@/lib/db';
 import { PaymentMethod, PaymentStatus, Role } from '@/lib/types';
@@ -86,8 +86,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const createdRegistrations = [];
-  for (const game of selectedGames) {
+  const itemsToCreate = selectedGames.map((game) => {
     const ticketCode = `AY27-${game.slug.toUpperCase().slice(0, 6)}-${crypto
       .randomBytes(4)
       .toString('hex')
@@ -95,7 +94,7 @@ export async function POST(request: Request) {
     const ticketPayload = `${ticketCode}|${student.id}|${game.id}`;
     const mldsaSignature = signWithMlDsa(ticketPayload);
 
-    const reg = await csvDb.registrations.create({
+    return {
       userId: student.id,
       gameId: game.id,
       teamId: null,
@@ -107,18 +106,22 @@ export async function POST(request: Request) {
       razorpayPaymentId: null,
       checkedInAt: null,
       checkedInBy: null,
-    });
+    };
+  });
 
-    createdRegistrations.push({
-      gameId: game.id,
-      name: game.name,
-      pricePaise: game.entryFeePaise,
+  const createdRecords = await csvDb.registrations.createMany(itemsToCreate);
+  const createdRegistrations = createdRecords.map((reg) => {
+    const game = gameById.get(reg.gameId);
+    return {
+      gameId: reg.gameId,
+      name: game?.name ?? 'Event',
+      pricePaise: game?.entryFeePaise ?? reg.amountPaise,
       ticketCode: reg.ticketCode,
-    });
-  }
+    };
+  });
 
   const addedPaise = createdRegistrations.reduce((sum, g) => sum + g.pricePaise, 0);
-  const allStudentRegs = await csvDb.registrations.listByUserId(student.id);
+  const allStudentRegs = [...existingRegs, ...createdRecords];
   const totalPaidPaise = allStudentRegs
     .filter((r) => r.paymentStatus === PaymentStatus.PAID || r.paymentStatus === PaymentStatus.FREE)
     .reduce((sum, r) => {
@@ -139,25 +142,27 @@ export async function POST(request: Request) {
     idempotencyKey,
   });
 
-  await Promise.all([
-    syncStudentSummarySheet(student.id).catch(() => {}),
-    recordAuditEvent({
-      actorId: session.userId,
-      actorRole: Role.ADMIN,
-      action: 'ADMIN_STUDENT_GAMES_ADDED',
-      targetType: 'Payment',
-      targetId: payment.id,
-      details: {
-        studentId: student.id,
-        addedGameIds: uniqueGameIds,
-        addedPaise,
-        totalPaidPaise,
-        method: parsed.data.method,
-        receiptNo,
-        reference: parsed.data.reference || null,
-      },
-    }).catch(() => {}),
-  ]);
+  after(async () => {
+    await Promise.all([
+      syncStudentSummarySheet(student.id).catch(() => {}),
+      recordAuditEvent({
+        actorId: session.userId,
+        actorRole: Role.ADMIN,
+        action: 'ADMIN_STUDENT_GAMES_ADDED',
+        targetType: 'Payment',
+        targetId: payment.id,
+        details: {
+          studentId: student.id,
+          addedGameIds: uniqueGameIds,
+          addedPaise,
+          totalPaidPaise,
+          method: parsed.data.method,
+          receiptNo,
+          reference: parsed.data.reference || null,
+        },
+      }).catch(() => {}),
+    ]);
+  });
 
   const emailRes = await sendPaymentConfirmationEmail({
     to: student.email,

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowLeft, Code2, GraduationCap, Linkedin, Shield } from 'lucide-react';
+import { ArrowLeft, Code2, GraduationCap, Instagram, Linkedin, Shield } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { getDriveTeamPhotoMap, matchDriveTeamPhoto } from '@/lib/drive-team-photos';
 import { getOrganizersByWing, getSiteSettings } from '@/lib/site-data';
@@ -22,6 +22,7 @@ interface MemberCardItem {
   email: string | null;
   imageUrl: string | null;
   linkedinUrl: string | null;
+  instagramUrl?: string | null;
   wingLabel?: string;
 }
 
@@ -104,6 +105,16 @@ function MemberGrid({
                 <Linkedin className="h-3 w-3" aria-hidden="true" /> LinkedIn
               </a>
             )}
+            {person.instagramUrl && (
+              <a
+                href={person.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded border border-[rgba(34,240,140,0.3)] px-2 py-0.5 text-[#22F08C] hover:bg-[#22F08C] hover:text-[#050A08]"
+              >
+                <Instagram className="h-3 w-3" aria-hidden="true" /> Instagram
+              </a>
+            )}
           </div>
         </Card>
       ))}
@@ -126,7 +137,8 @@ export default async function TeamPage() {
     phone: null,
     email: 'arintakdas@gmail.com',
     imageUrl: matchDriveTeamPhoto('Arintak Das', driveMap),
-    linkedinUrl: null,
+    linkedinUrl: 'https://in.linkedin.com/in/arintak-das-gcetts-india',
+    instagramUrl: 'https://www.instagram.com/arintak_paradox/',
     wingLabel: 'Developer',
   };
 

@@ -28,7 +28,7 @@ export function getDefaultAdminSeeds() {
       email: (process.env.DEFAULT_SUPERADMIN_EMAIL || 'anushkasaha880+super@gmail.com').toLowerCase(),
       legacyEmail: 'superadmin@ayaschya.gcetts.ac.in',
       password: process.env.DEFAULT_SUPERADMIN_PASSWORD || 'Master@2026',
-      passkey: process.env.SUPERADMIN_AUTH_KEY || 'FEST-Master-2026-KEY',
+      passkey: process.env.SUPERADMIN_AUTH_KEY || 'FEST-MASTER-2026-KEY',
       role: Role.MASTER,
       displayRole: 'superadmin' as const,
     },

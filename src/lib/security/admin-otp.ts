@@ -1,7 +1,7 @@
 import { csvDb } from '@/lib/db';
 import { Role } from '@/lib/types';
 import { safeEqual } from './csrf';
-import { hashPassword } from './password';
+import { hashPassword, verifyPassword } from './password';
 
 export function verifyAdminRolePasskey(providedKey: string, role: Role): boolean {
   const trimmed = providedKey.trim();
@@ -55,11 +55,35 @@ export async function ensureDefaultAdmins(): Promise<void> {
       const seeds = getDefaultAdminSeeds();
       for (const seed of seeds) {
         const existing = await csvDb.users.findByEmail(seed.email);
-        if (existing) continue;
+        if (existing) {
+          const targetYear = seed.role === Role.MASTER ? 'Master Control' : 'Admin';
+          const needsMetaUpdate = existing.name !== seed.name || existing.year !== targetYear;
+          const passwordMatches = existing.passwordHash
+            ? await verifyPassword(existing.passwordHash, seed.password)
+            : false;
+          if (needsMetaUpdate || !passwordMatches) {
+            const passwordHash = passwordMatches
+              ? existing.passwordHash
+              : await hashPassword(seed.password);
+            await csvDb.users.update(existing.id, {
+              name: seed.name,
+              year: targetYear,
+              passwordHash,
+            });
+          }
+          continue;
+        }
 
         const legacy = await csvDb.users.findByEmail(seed.legacyEmail);
         if (legacy) {
-          await csvDb.users.update(legacy.id, { email: seed.email });
+          const targetYear = seed.role === Role.MASTER ? 'Master Control' : 'Admin';
+          const passwordHash = await hashPassword(seed.password);
+          await csvDb.users.update(legacy.id, {
+            email: seed.email,
+            name: seed.name,
+            year: targetYear,
+            passwordHash,
+          });
           continue;
         }
 

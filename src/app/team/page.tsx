@@ -150,7 +150,7 @@ export default async function TeamPage() {
       phone: null,
       email: 'anushkasaha880@gmail.com',
       imageUrl: matchDriveTeamPhoto('Anushka Saha', driveMap),
-      linkedinUrl: null,
+      linkedinUrl: 'https://in.linkedin.com/in/anushka-saha-36007229a',
       instagramUrl: null,
       wingLabel: 'Developer',
     },

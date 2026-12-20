@@ -129,21 +129,35 @@ export default async function TeamPage() {
     getDriveTeamPhotoMap(),
   ]);
 
-  const fallbackDeveloper: MemberCardItem = {
-    id: 'dev-lead',
-    name: 'Arintak Das',
-    roleTitle: 'Lead Developer & Security Architect',
-    className: 'Developer',
-    phone: null,
-    email: 'arintakdas@gmail.com',
-    imageUrl: matchDriveTeamPhoto('Arintak Das', driveMap),
-    linkedinUrl: 'https://in.linkedin.com/in/arintak-das-gcetts-india',
-    instagramUrl: 'https://www.instagram.com/arintak_paradox/',
-    wingLabel: 'Developer',
-  };
+  const fallbackDevelopers: MemberCardItem[] = [
+    {
+      id: 'dev-lead',
+      name: 'Arintak Das',
+      roleTitle: 'Lead Developer & Security Architect',
+      className: 'Developer',
+      phone: null,
+      email: 'arintakdas@gmail.com',
+      imageUrl: matchDriveTeamPhoto('Arintak Das', driveMap),
+      linkedinUrl: 'https://in.linkedin.com/in/arintak-das-gcetts-india',
+      instagramUrl: 'https://www.instagram.com/arintak_paradox/',
+      wingLabel: 'Developer',
+    },
+    {
+      id: 'dev-2',
+      name: 'Anushka Saha',
+      roleTitle: 'Developer',
+      className: 'Developer',
+      phone: null,
+      email: 'anushkasaha880@gmail.com',
+      imageUrl: matchDriveTeamPhoto('Anushka Saha', driveMap),
+      linkedinUrl: null,
+      instagramUrl: null,
+      wingLabel: 'Developer',
+    },
+  ];
 
   const developerCards =
-    organizers.developers.length > 0 ? organizers.developers : [fallbackDeveloper];
+    organizers.developers.length > 0 ? organizers.developers : fallbackDevelopers;
 
   const coordinatorsAndOrganizers = [
     ...organizers.general.map((p) => ({ ...p, wingLabel: 'General Wing' })),

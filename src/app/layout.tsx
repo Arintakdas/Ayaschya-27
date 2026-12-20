@@ -4,7 +4,7 @@ import './globals.css';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { SiteFooter } from '@/components/layout/SiteFooter';
-import { getOrganizersByWing, getSiteSettings } from '@/lib/site-data';
+import { getSiteSettings } from '@/lib/site-data';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -64,10 +64,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [settings, organizers] = await Promise.all([
-    getSiteSettings(),
-    getOrganizersByWing(),
-  ]);
+  const settings = await getSiteSettings();
 
   const orgJsonLd = {
     '@context': 'https://schema.org',
@@ -102,7 +99,7 @@ export default async function RootLayout({
           <main id="main-content" className="flex-1">
             {children}
           </main>
-          <SiteFooter settings={settings} organizers={organizers} />
+          <SiteFooter settings={settings} />
         </ThemeProvider>
       </body>
     </html>

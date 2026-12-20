@@ -287,9 +287,11 @@ export const csvDb = {
         .filter((u) => u.role === Role.STUDENT && !u.deletedAt)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
-    async findByEmail(email: string): Promise<UserRecord | null> {
-      const rows = await readCsvTable('users', CSV_HEADERS.users);
-      const found = rows.find((r) => r.email.toLowerCase() === email.toLowerCase());
+    async findByEmail(email: string, bypassCache = false): Promise<UserRecord | null> {
+      const needle = email.trim().toLowerCase();
+      if (!needle) return null;
+      const rows = await readCsvTable('users', CSV_HEADERS.users, bypassCache);
+      const found = rows.find((r) => (r.email || '').trim().toLowerCase() === needle);
       return found ? mapUser(found) : null;
     },
     async findAdminOrMasterByIdentifier(identifier: string): Promise<UserRecord | null> {

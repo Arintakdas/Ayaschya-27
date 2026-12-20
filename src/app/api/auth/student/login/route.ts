@@ -24,21 +24,45 @@ export async function POST(request: Request) {
 
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid credentials format' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Please enter a valid email and password (min 8 characters).' },
+      { status: 400 }
+    );
   }
 
-  const email = parsed.data.email.toLowerCase();
+  const email = parsed.data.email.trim().toLowerCase();
   const acctRl = checkRateLimit(`student-login:${ip}:${email}`, 15, 15 * 60 * 1000);
   if (!acctRl.allowed) {
     return NextResponse.json({ error: 'Too many login attempts for this account.' }, { status: 429 });
   }
-  const user = await csvDb.users.findByEmail(email);
+  let user = await csvDb.users.findByEmail(email);
+  if (!user || !user.passwordHash) {
+    user = await csvDb.users.findByEmail(email, true);
+  }
 
-  if (!user || user.role !== Role.STUDENT || !user.passwordHash || user.deletedAt) {
+  if (
+    !user ||
+    String(user.role || '').trim().toUpperCase() !== Role.STUDENT ||
+    !user.passwordHash ||
+    user.deletedAt
+  ) {
     return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
   }
 
-  const valid = await verifyPassword(user.passwordHash, parsed.data.password);
+  let valid = await verifyPassword(user.passwordHash, parsed.data.password);
+  if (!valid) {
+    // Re-check fresh from Google Sheets once in case the student just signed up or reset password
+    const freshUser = await csvDb.users.findByEmail(email, true);
+    if (
+      freshUser &&
+      String(freshUser.role || '').trim().toUpperCase() === Role.STUDENT &&
+      freshUser.passwordHash &&
+      !freshUser.deletedAt
+    ) {
+      user = freshUser;
+      valid = await verifyPassword(freshUser.passwordHash, parsed.data.password);
+    }
+  }
   if (!valid) {
     return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
   }

@@ -5,24 +5,8 @@ import { AyaschyaLogo, GcettsCrest } from '@/components/artwork/BrandLogos';
 import { normalizeImageUrl } from '@/lib/game-media';
 import type { SiteSettingsMap } from '@/lib/site-data';
 
-interface OrganizerEntry {
-  id: string;
-  name: string;
-  roleTitle: string;
-  className: string | null;
-  phone: string | null;
-  email: string | null;
-}
-
 interface SiteFooterProps {
   settings: SiteSettingsMap;
-  organizers: {
-    general: OrganizerEntry[];
-    finance: OrganizerEntry[];
-    games: OrganizerEntry[];
-    cultural: OrganizerEntry[];
-    classReps: OrganizerEntry[];
-  };
 }
 
 export function SiteFooter({ settings }: SiteFooterProps) {

@@ -239,6 +239,10 @@ export function AdminPortalClient({
   const [pendingRef, setPendingRef] = useState('');
   const [pendingMethod, setPendingMethod] = useState<'CASH' | 'ONLINE'>('CASH');
 
+  // Direct Admin student password reset state
+  const [resetStudentId, setResetStudentId] = useState<string | null>(null);
+  const [adminNewPassword, setAdminNewPassword] = useState('');
+
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
 
@@ -487,6 +491,30 @@ export function AdminPortalClient({
       }
       setStatusMsg(`Removed ${gameName}. Updated payable total.`);
       router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAdminResetStudentPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (!resetStudentId || busy) return;
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const res = await fetch('/api/admin/students/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+        body: JSON.stringify({ studentId: resetStudentId, newPassword: adminNewPassword }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        setStatusMsg(data?.error || 'Could not reset student password');
+        return;
+      }
+      setStatusMsg(data.message);
+      setResetStudentId(null);
+      setAdminNewPassword('');
     } finally {
       setBusy(false);
     }
@@ -1138,6 +1166,17 @@ export function AdminPortalClient({
                               <Mail className="h-3 w-3" /> Resend Mail
                             </button>
                           )}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetStudentId(s.id);
+                              setAdminNewPassword('');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[rgba(34,240,140,0.22)] px-2.5 py-1 font-mono text-[10px] text-[#98ABA2] hover:border-[#22F08C] hover:text-[#22F08C]"
+                          >
+                            Reset Pass
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1869,6 +1908,68 @@ export function AdminPortalClient({
       )}
 
       {/* PENDING STUDENT PAYMENT MODAL */}
+      {resetStudentId && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[rgba(34,240,140,0.4)] bg-[#07110D] p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-4 border-b border-[rgba(34,240,140,0.16)] pb-3">
+              <div>
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#22F08C]">
+                  ADMIN DESK // PASSWORD RESET
+                </span>
+                <h2 className="mt-1 font-sans text-lg font-bold text-[#F2F7F4]">
+                  {students.find((s) => s.id === resetStudentId)?.name || 'Student'}
+                </h2>
+                <p className="text-xs text-[#98ABA2]">
+                  {students.find((s) => s.id === resetStudentId)?.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetStudentId(null)}
+                className="rounded-lg border border-[rgba(34,240,140,0.2)] p-1.5 text-[#98ABA2]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAdminResetStudentPassword} className="space-y-3">
+              <label className="block font-mono text-[11px] uppercase text-[#98ABA2]">
+                New Password (min 8 chars)
+                <input
+                  type="text"
+                  required
+                  minLength={8}
+                  value={adminNewPassword}
+                  onChange={(e) => setAdminNewPassword(e.target.value)}
+                  placeholder="Enter new password for student"
+                  className="mt-1 w-full rounded-lg border border-[rgba(34,240,140,0.25)] bg-[#050A08] px-3 py-2 text-sm text-[#F2F7F4]"
+                />
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setResetStudentId(null)}
+                  className="rounded-lg border border-[rgba(34,240,140,0.2)] px-4 py-2 font-mono text-xs text-[#98ABA2]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="rounded-lg bg-[#22F08C] px-4 py-2 font-mono text-xs font-bold uppercase text-[#050A08] disabled:opacity-50"
+                >
+                  {busy ? 'Saving...' : 'Update Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {pendingPayStudent && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"

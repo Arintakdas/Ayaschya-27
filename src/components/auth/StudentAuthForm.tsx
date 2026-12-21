@@ -52,15 +52,17 @@ export function StudentAuthForm() {
         const res = await fetch('/api/auth/student/forgot-password', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email }),
+          body: JSON.stringify({ email, phone, newPassword }),
         });
         const data = await res.json().catch(() => null);
         if (!res.ok || !data) {
-          setError(data?.error || 'Request timed out. Please check your email or try again.');
+          setError(data?.error || 'Could not update password. Please verify your email and phone number.');
           return;
         }
         setInfo(data.message);
-        if (data.resetUrl) setVerifyLink(data.resetUrl);
+        setPassword('');
+        setNewPassword('');
+        setMode('login');
         return;
       }
 
@@ -364,6 +366,54 @@ export function StudentAuthForm() {
           </div>
         )}
 
+        {mode === 'forgot' && (
+          <>
+            <div>
+              <label htmlFor="s-fphone" className="mb-1 block font-mono text-xs uppercase text-muted">
+                Registered Phone Number
+              </label>
+              <input
+                id="s-fphone"
+                required
+                type="tel"
+                autoComplete="tel"
+                placeholder="10-digit registered mobile number"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label htmlFor="s-fnpass" className="mb-1 block font-mono text-xs uppercase text-muted">
+                New Password (min 10 chars)
+              </label>
+              <div className="relative">
+                <input
+                  id="s-fnpass"
+                  type={showNewPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="new-password"
+                  minLength={10}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className={`${inputCls} pr-10`}
+                />
+                <button
+                  type="button"
+                  aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#98ABA2] hover:text-[#22F08C]"
+                >
+                  {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <p className="mt-1 font-mono text-[10px] text-muted">
+                No email link needed. If you forgot your phone number too, ask the Admin desk to reset it.
+              </p>
+            </div>
+          </>
+        )}
+
         {mode === 'reset' && (
           <>
             <div>
@@ -438,7 +488,7 @@ export function StudentAuthForm() {
               : mode === 'signup'
                 ? 'REGISTER ACCOUNT'
                 : mode === 'forgot'
-                  ? 'SEND RESET LINK'
+                  ? 'RESET PASSWORD NOW'
                   : 'UPDATE PASSWORD'}
         </button>
 

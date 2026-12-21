@@ -117,7 +117,7 @@ export async function readSheetTable(
     if (webappUrl) {
       const res = await fetch(`${webappUrl}?table=${encodeURIComponent(tableName)}`, {
         cache: 'no-store',
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(20_000),
       });
       if (!res.ok) return null;
       const json = (await res.json()) as { rows?: Array<Record<string, string>> };
@@ -138,7 +138,7 @@ export async function readSheetTable(
       {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(20_000),
       }
     );
 
@@ -187,7 +187,7 @@ export async function writeSheetTable(
     const res = await fetch(webappUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(20_000),
       body: JSON.stringify({
         table: tableName,
         headers,

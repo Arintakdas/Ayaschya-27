@@ -10,6 +10,8 @@ import { recordAuditEvent } from '@/lib/security/audit';
 import { sendRegistrationConfirmationEmail } from '@/lib/email';
 import { syncStudentSummarySheet } from '@/lib/student-summary';
 
+export const maxDuration = 30;
+
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
   const rl = checkRateLimit(`signup:${ip}`, 400, 15 * 60 * 1000);
@@ -41,24 +43,33 @@ export async function POST(request: Request) {
   const passwordHash = await hashPassword(parsed.data.password);
   const uniqueId = `AY27-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
-  const user = await csvDb.users.create({
-    id: uniqueId,
-    email,
-    name: parsed.data.name,
-    phone: parsed.data.phone,
-    college: parsed.data.college,
-    department: parsed.data.department,
-    year: parsed.data.year,
-    role: Role.STUDENT,
-    passwordHash,
-    emailVerified: new Date().toISOString(),
-    emailVerifyToken: null,
-    totpSecret: null,
-    totpEnabled: false,
-    dpdpConsentAt: new Date().toISOString(),
-    dpdpConsentText: 'India DPDP Act 2023 consent granted during Ayaschya 27 registration.',
-    deletedAt: null,
-  });
+  let user;
+  try {
+    user = await csvDb.users.create({
+      id: uniqueId,
+      email,
+      name: parsed.data.name,
+      phone: parsed.data.phone,
+      college: parsed.data.college,
+      department: parsed.data.department,
+      year: parsed.data.year,
+      role: Role.STUDENT,
+      passwordHash,
+      emailVerified: new Date().toISOString(),
+      emailVerifyToken: null,
+      totpSecret: null,
+      totpEnabled: false,
+      dpdpConsentAt: new Date().toISOString(),
+      dpdpConsentText: 'India DPDP Act 2023 consent granted during Ayaschya 27 registration.',
+      deletedAt: null,
+    });
+  } catch (err) {
+    console.error('[student-signup] Failed saving user:', err);
+    return NextResponse.json(
+      { error: 'Database took too long to respond. Please try signing in—your account may already be created.' },
+      { status: 503 }
+    );
+  }
 
   const { csrfToken } = await createPortalSession({
     userId: user.id,

@@ -91,9 +91,14 @@ export function StudentAuthForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Authentication failed');
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) {
+        setError(
+          data?.error ||
+            (res.status >= 500
+              ? 'Server took too long to respond. Please try signing in—your account may already be created.'
+              : 'Authentication failed')
+        );
         return;
       }
       if (mode === 'signup') {

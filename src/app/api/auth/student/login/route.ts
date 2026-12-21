@@ -8,6 +8,8 @@ import { loginSchema } from '@/lib/security/validation';
 import { recordAuditEvent } from '@/lib/security/audit';
 import { syncStudentSummarySheet } from '@/lib/student-summary';
 
+export const maxDuration = 30;
+
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
   const ipRl = checkRateLimit(`student-login-ip:${ip}`, 600, 15 * 60 * 1000);

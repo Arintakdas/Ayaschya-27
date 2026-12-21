@@ -54,9 +54,9 @@ export function StudentAuthForm() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email }),
         });
-        const data = await res.json();
-        if (!res.ok) {
-          setError(data.error || 'Request failed');
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data) {
+          setError(data?.error || 'Request timed out. Please check your email or try again.');
           return;
         }
         setInfo(data.message);
@@ -70,9 +70,9 @@ export function StudentAuthForm() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: resetToken, newPassword }),
         });
-        const data = await res.json();
-        if (!res.ok) {
-          setError(data.error || 'Reset failed');
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data) {
+          setError(data?.error || 'Reset request timed out. Please try again.');
           return;
         }
         setInfo(data.message);

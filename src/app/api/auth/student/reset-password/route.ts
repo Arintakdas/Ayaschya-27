@@ -4,6 +4,8 @@ import { hashPassword } from '@/lib/security/password';
 import { recordAuditEvent } from '@/lib/security/audit';
 import { Role } from '@/lib/types';
 
+export const maxDuration = 30;
+
 export async function POST(request: Request) {
   const { token, newPassword } = (await request.json().catch(() => ({}))) as {
     token?: string;

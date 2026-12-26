@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { csvDb } from '@/lib/db';
+import { getDriveGalleryPhotos } from '@/lib/drive-gallery-photos';
 import { HazardDivider } from '@/components/ui/HazardDivider';
 
 export const revalidate = 60;
@@ -28,18 +29,33 @@ const ASSET_SHOWCASE = [
 ];
 
 export default async function GalleryPage() {
-  const items = await csvDb.gallery.listActive().catch(() => []);
-  const displayItems =
-    items.length > 0
-      ? items
-      : ASSET_SHOWCASE.map((a, idx) => ({
-          id: `asset-${idx}`,
-          title: a.title,
-          caption: 'Ayaschya 27 Official Arena Showcase',
-          category: a.category,
-          imageUrl: a.imageUrl,
-          altText: `${a.title} arena visual`,
-        }));
+  const [items, drivePhotos] = await Promise.all([
+    csvDb.gallery.listActive().catch(() => []),
+    getDriveGalleryPhotos().catch(() => []),
+  ]);
+
+  const driveItems = drivePhotos.map((photo) => ({
+    id: photo.id,
+    title: photo.title,
+    caption: 'Live Drive Archive // Ayaschya 27',
+    category: photo.category,
+    imageUrl: photo.imageUrl,
+    altText: `${photo.title} — Ayaschya 27 gallery photo`,
+  }));
+
+  const fallbackShowcase = ASSET_SHOWCASE.map((a, idx) => ({
+    id: `asset-${idx}`,
+    title: a.title,
+    caption: 'Ayaschya 27 Official Arena Showcase',
+    category: a.category,
+    imageUrl: a.imageUrl,
+    altText: `${a.title} arena visual`,
+  }));
+
+  const displayItems = [
+    ...driveItems,
+    ...(items.length > 0 ? items : fallbackShowcase),
+  ];
 
   return (
     <div className="py-10">
@@ -71,6 +87,7 @@ export default async function GalleryPage() {
                   width={640}
                   height={420}
                   loading="lazy"
+                  referrerPolicy="no-referrer"
                   className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                 />
               </div>

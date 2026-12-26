@@ -2,8 +2,11 @@ import Link from 'next/link';
 import { ArrowRight, Calendar, MapPin, ShieldCheck } from 'lucide-react';
 import { DoomsdayClock } from '@/components/hero/DoomsdayClock';
 import { TypingTerminal } from '@/components/hero/TypingTerminal';
+import { LazyDoomsdayWatch } from '@/components/artwork/LazyDoomsdayWatch';
 import { EventsFilterGrid, type HomepageEventItem } from '@/components/home/EventsFilterGrid';
 import { FaqAccordion } from '@/components/home/FaqAccordion';
+import { HomepageSoundPill } from '@/components/home/HomepageSoundPill';
+import { WatchIntroSplash } from '@/components/home/WatchIntroSplash';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -11,6 +14,7 @@ import { Reveal } from '@/components/ui/Reveal';
 import { Section } from '@/components/ui/Section';
 import { CATEGORY_BY_SLUG, EVENTS_CATALOG } from '@/data/events';
 import { getActiveGames, getActiveSponsors, getSiteSettings } from '@/lib/site-data';
+import { getDriveGalleryPhotos } from '@/lib/drive-gallery-photos';
 import { getGameImagePath } from '@/lib/game-media';
 
 export const revalidate = 60;
@@ -28,11 +32,31 @@ const GALLERY_MASONRY = [
 ];
 
 export default async function HomePage() {
-  const [dbGames, dbSponsors, settings] = await Promise.all([
+  const [dbGames, dbSponsors, settings, drivePhotos] = await Promise.all([
     getActiveGames(),
     getActiveSponsors(),
     getSiteSettings(),
+    getDriveGalleryPhotos().catch(() => []),
   ]);
+
+  const driveGalleryItems = drivePhotos.slice(0, 12).map((photo, idx) => ({
+    id: photo.id,
+    src: photo.thumbUrl,
+    title: photo.title,
+    tall: idx % 3 === 0,
+    badge: 'DRIVE LIVE',
+  }));
+
+  const homepageGallery = [
+    ...driveGalleryItems,
+    ...GALLERY_MASONRY.slice(0, Math.max(0, 9 - driveGalleryItems.length)).map((item) => ({
+      id: `static-${item.title}`,
+      src: item.src,
+      title: item.title,
+      tall: item.tall,
+      badge: 'AYASCHYA 27',
+    })),
+  ];
 
   const dbBySlug = new Map(dbGames.map((g) => [g.slug, g]));
 
@@ -69,6 +93,8 @@ export default async function HomePage() {
 
   return (
     <div>
+      <WatchIntroSplash />
+      <HomepageSoundPill />
       {/* 1. HERO SECTION */}
       <section className="relative overflow-hidden py-10 sm:py-16">
         <div className="mx-auto grid max-w-[1280px] items-start gap-8 px-4 sm:px-6 md:grid-cols-12 md:gap-10 lg:px-8">
@@ -218,9 +244,9 @@ export default async function HomePage() {
       >
         <Reveal>
           <div className="columns-1 gap-6 space-y-6 sm:columns-2 lg:columns-3">
-            {GALLERY_MASONRY.map((item) => (
+            {homepageGallery.map((item) => (
               <figure
-                key={item.title}
+                key={item.id}
                 className="group break-inside-avoid overflow-hidden rounded-[14px] border border-[rgba(34,240,140,0.18)] bg-[#050A08]/75"
               >
                 <div className={item.tall ? 'aspect-[4/3]' : 'aspect-[3/2]'}>
@@ -230,12 +256,13 @@ export default async function HomePage() {
                     width={600}
                     height={item.tall ? 450 : 400}
                     loading="lazy"
+                    referrerPolicy="no-referrer"
                     className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
                   />
                 </div>
                 <figcaption className="flex items-center justify-between px-4 py-3 font-mono text-[11px] uppercase tracking-[0.14em] text-[#C2D4CA]">
                   <span>{item.title}</span>
-                  <span className="text-[#22F08C]">AYASCHYA 27</span>
+                  <span className="text-[#22F08C]">{item.badge}</span>
                 </figcaption>
               </figure>
             ))}
@@ -304,7 +331,39 @@ export default async function HomePage() {
         </Reveal>
       </Section>
 
-      {/* 8. FAQ ACCORDION */}
+      {/* 8. PENDULUM CHRONOGRAPH COUNTDOWN (TRANSPARENT ON STORM BACKDROP, BEFORE FAQ) */}
+      <section
+        id="countdown"
+        aria-label="The Doomsday Countdown"
+        className="relative bg-transparent py-12 sm:py-16"
+      >
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
+          <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#22F08C]">
+                TEMPORAL ENGINE // 25 JAN 2027
+              </p>
+              <h2 className="mt-2 font-sans text-3xl font-bold tracking-tight text-[#F2F7F4] sm:text-4xl">
+                The Doomsday Countdown
+              </h2>
+              <p className="mt-3 max-w-2xl text-base leading-relaxed text-[#98ABA2]">
+                Drag horizontally on desktop or swipe left and right on mobile to inspect the emerald dial, knurled edge, and engraved 25·1·2027 case back.
+              </p>
+            </div>
+            <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#98ABA2]">
+              TEMPUS FUGIT // LIVE SYNC
+            </span>
+          </div>
+
+          <Reveal>
+            <div className="bg-transparent">
+              <LazyDoomsdayWatch />
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* 9. FAQ ACCORDION (RIGHT BEFORE CONTACT FOOTER) */}
       <Section
         id="faq"
         label="BRIEFING & SUPPORT"
